@@ -230,18 +230,26 @@ def test_dev_sign_in_only_in_local(monkeypatch):
         assert c.get("/auth/me").json()["method"] == "dev"
 
     monkeypatch.setenv("GHIDHA_ENV", "dev")
-    monkeypatch.setenv("GHIDHA_SESSION_SECRET", "x" * 40)
     with TestClient(create_app()) as c:
         assert c.post("/auth/dev", json={"email": "dev@example.com"}).status_code == 404
 
 
-def test_google_sign_in_outside_local_needs_a_session_secret(monkeypatch):
-    from ghidha_adapters.settings import get_settings
+def test_session_key_is_generated_once_and_shared_by_replicas():
+    import asyncio
 
-    monkeypatch.setenv("GHIDHA_ENV", "dev")
-    monkeypatch.setenv("GHIDHA_GOOGLE_CLIENT_ID", CLIENT_ID)
-    with pytest.raises(RuntimeError):
-        get_settings()
+    from ghidha_adapters.blob_store import InMemoryObjectStore
+    from ghidha_api.accounts import load_session_key
+
+    async def run():
+        objects = InMemoryObjectStore()
+        first, second = await load_session_key(objects, ""), await load_session_key(objects, "")
+        assert first == second and len(first) >= 48
+        assert await load_session_key(objects, "configured-override") == "configured-override"
+        broken = FlakyObjects(objects)
+        broken.fail_next = True
+        assert await load_session_key(broken, "") != first  # storage down: a local key, no crash
+
+    asyncio.run(run())
 
 
 def test_web_ui_served_with_spa_fallback_and_security_headers(monkeypatch, tmp_path):

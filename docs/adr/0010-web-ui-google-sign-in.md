@@ -19,7 +19,8 @@ Google says who the user is; the service decides what they may do:
 - A new user has no role (no access) until an Admin grants one, or was invited with roles.
 - Cookie requests that change state need the `x-ghidha-csrf` header (a cross-site page cannot
   send it without CORS, which the API does not enable).
-- The session key is a Key Vault secret read by the API's managed identity.
+- The session key is generated on first start and kept in Blob Storage, read by every replica
+  with its managed identity. No secret appears in the infrastructure template (ADR 0009).
 
 Entra bearer tokens keep working unchanged for API clients and service-to-service calls.
 

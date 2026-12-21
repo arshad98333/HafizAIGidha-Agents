@@ -236,14 +236,30 @@ def issue_session(email: str, secret: str, ttl_minutes: int, method: str) -> str
     return jwt.encode(claims, secret, algorithm="HS256")
 
 
+SESSION_KEY = "rbac/session.key"
+
+
+async def load_session_key(objects: Any, configured: str) -> str:
+    """The cookie-signing key: generated once, kept in Blob Storage (keyless, no secret in the
+    template) and shared by every replica. shortcut: two replicas starting for the very first time
+    at the same moment may each write one; sessions then break until the next restart."""
+    if configured:
+        return configured
+    try:
+        stored: bytes = await objects.get(AccountStore.CONTAINER, SESSION_KEY)
+        return stored.decode()
+    except Exception as exc:
+        if type(exc).__name__ not in NOT_FOUND:  # storage down: sign-ins still work on this replica
+            log.warning("session_key_unreachable", extra={"reason": type(exc).__name__})
+            return secrets.token_urlsafe(48)
+    key = secrets.token_urlsafe(48)
+    await objects.put(AccountStore.CONTAINER, SESSION_KEY, key.encode(), "text/plain")
+    return key
+
+
 def session_secret(request: Request, settings: Settings) -> str:
-    if settings.session_secret:
-        return settings.session_secret
-    secret: str | None = getattr(request.app.state, "dev_session_secret", None)
-    if secret is None:  # local only (get_settings refuses Google sign-in without a secret elsewhere)
-        secret = secrets.token_urlsafe(48)
-        request.app.state.dev_session_secret = secret
-    return secret
+    key: str = request.app.state.session_key
+    return key
 
 
 # --- routes -------------------------------------------------------------------------------

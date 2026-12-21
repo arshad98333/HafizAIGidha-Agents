@@ -45,7 +45,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .accounts import AccountStore, build_router
+from .accounts import AccountStore, build_router, load_session_key
 from .auth import Principal, require
 from .platform import CorrelationMiddleware, Idempotency, Metrics, RateLimiter, correlation_id
 
@@ -181,6 +181,7 @@ def create_app(
         app.state.objects = build_object_store(settings)  # Blob Storage (keyless) or in-memory
         app.state.accounts = AccountStore(app.state.objects, set(settings.admin_emails.split(",")))
         await app.state.accounts.load()
+        app.state.session_key = await load_session_key(app.state.objects, settings.session_secret)
         app.state.metrics = Metrics()
         app.state.limiter = RateLimiter(settings.rate_limit_per_minute, settings.rate_limit_burst)
         app.state.idempotency = Idempotency()

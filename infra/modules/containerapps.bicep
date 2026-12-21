@@ -8,8 +8,6 @@ param registryServer string
 param logAnalyticsId string
 param minReplicas int
 param env array
-@description('Container App secrets: Key Vault references resolved with the API identity.')
-param secrets array = []
 
 resource cae 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: 'cae-${token}'
@@ -48,7 +46,6 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         allowInsecure: false
       }
       registries: [ { server: registryServer, identity: identityId } ]
-      secrets: secrets
     }
     template: {
       containers: [ {

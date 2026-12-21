@@ -38,9 +38,6 @@
     "adminEmails": {
       "value": "${GHIDHA_ADMIN_EMAILS=}"
     },
-    "sessionSecret": {
-      "value": "${GHIDHA_SESSION_SECRET=}"
-    },
     "deployRedis": {
       "value": "${GHIDHA_DEPLOY_REDIS=false}"
     }

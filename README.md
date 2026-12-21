@@ -133,7 +133,6 @@ azd env set AZURE_LOCATION uaenorth
 azd env set GHIDHA_OWNER_EMAIL you@example.com
 azd env set GHIDHA_ADMIN_EMAILS you@example.com
 azd env set GHIDHA_GOOGLE_CLIENT_ID <client-id>.apps.googleusercontent.com
-azd env set GHIDHA_SESSION_SECRET "$(openssl rand -base64 48)"   # optional: keeps sessions across deploys
 azd up                                                  # provision + build + deploy (UI included)
 GHIDHA_USE_FAKES=false uv run python -m ghidha_adapters.ingest           # index the corpus
 GHIDHA_USE_FAKES=false uv run python -m evals.runners.retrieval_eval --backend azure --gate plan
