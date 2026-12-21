@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.azure/
+evals/results/*
+!evals/results/.gitkeep
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+node_modules/
+dist/
+.vscode/
+.claude/settings.local.json
+
+# internal, kept locally only
+CLAUDE.md
+.claude/
+docs/archive/
+docs/HAFIZAL-GHIDHA_v2_build_plan.md

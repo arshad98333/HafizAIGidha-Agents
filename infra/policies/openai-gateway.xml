@@ -1,0 +1,54 @@
+<!--
+  AI gateway policy for every model call. This layer owns:
+    * caller authentication (Entra token from the API / ingestion managed identities)
+    * one retry on 429/5xx; the backend pool's circuit breaker honours Retry-After and
+      fails over to the second region (when one is configured)
+    * per-user token rate and per-tenant monthly token cap
+    * token metrics per deployment and tier
+  The application owns tier choice, escalation and the alternate provider. Never add
+  retries in the app for errors this layer already retried.
+-->
+<policies>
+  <inbound>
+    <base />
+    <validate-azure-ad-token tenant-id="{{entra-tenant-id}}" header-name="Authorization" failed-validation-httpcode="401">
+      <client-application-ids>
+        <application-id>{{api-client-id}}</application-id>
+        <application-id>{{ingest-client-id}}</application-id>
+      </client-application-ids>
+      <audiences>
+        <audience>https://cognitiveservices.azure.com</audience>
+      </audiences>
+    </validate-azure-ad-token>
+    <authentication-managed-identity resource="https://cognitiveservices.azure.com" />
+    <set-backend-service backend-id="openai-pool" />
+    <llm-token-limit counter-key="@(context.Request.Headers.GetValueOrDefault(&quot;x-ghidha-user&quot;, &quot;service&quot;))"
+                     tokens-per-minute="{{tokens-per-minute-per-user}}"
+                     estimate-prompt-tokens="false"
+                     remaining-tokens-header-name="x-ghidha-remaining-tokens" />
+    <llm-token-limit counter-key="@(context.Request.Headers.GetValueOrDefault(&quot;x-ghidha-tenant&quot;, &quot;internal&quot;))"
+                     token-quota="{{monthly-token-quota-per-tenant}}"
+                     token-quota-period="Monthly"
+                     estimate-prompt-tokens="false" />
+    <llm-emit-token-metric namespace="ghidha">
+      <dimension name="API ID" />
+      <dimension name="Tier" value="@(context.Request.Headers.GetValueOrDefault(&quot;x-ghidha-tier&quot;, &quot;unknown&quot;))" />
+      <dimension name="Purpose" value="@(context.Request.Headers.GetValueOrDefault(&quot;x-ghidha-purpose&quot;, &quot;unknown&quot;))" />
+    </llm-emit-token-metric>
+  </inbound>
+  <backend>
+    <retry condition="@(context.Response != null &amp;&amp; (context.Response.StatusCode == 429 || context.Response.StatusCode &gt;= 500))"
+           count="1" interval="1" first-fast-retry="false">
+      <forward-request buffer-request-body="true" buffer-response="false" />
+    </retry>
+  </backend>
+  <outbound>
+    <base />
+    <set-header name="x-ghidha-backend" exists-action="override">
+      <value>@(context.Request.Url.Host)</value>
+    </set-header>
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>

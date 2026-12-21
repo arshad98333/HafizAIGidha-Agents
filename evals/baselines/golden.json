@@ -1,0 +1,16 @@
+{
+ "run": "20261221T233610",
+ "n": 1000,
+ "pipeline": {
+  "hit@1": 0.769,
+  "hit@5": 0.999,
+  "recall@10": 0.997,
+  "all@10": 0.994,
+  "mrr": 0.8576,
+  "ndcg@10": 0.8936
+ },
+ "context_recall": 0.994,
+ "answer_in_context": 0.9925,
+ "release_leaks": 0,
+ "citation_valid": 1.0
+}

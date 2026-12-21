@@ -1,0 +1,21 @@
+# Local stack. Model calls use fakes unless GHIDHA_USE_FAKES=false and Azure settings are set.
+services:
+  api:
+    build: .
+    ports: [ "8000:8000" ]
+    environment:
+      GHIDHA_ENV: local
+      GHIDHA_USE_FAKES: "true"
+      GHIDHA_AUTH_DISABLED: "true"
+    depends_on: [ postgres, redis, azurite ]
+  postgres: # for the restart test: GHIDHA_TEST_PG_CONNINFO="host=localhost dbname=ghidha user=postgres password=local-only"
+    # (the API signs in to PostgreSQL with Entra only, so locally it keeps cases in memory)
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: local-only, POSTGRES_DB: ghidha }
+    ports: [ "5432:5432" ]
+  redis: # exact-answer cache and rate limits
+    image: redis:7
+    ports: [ "6379:6379" ]
+  azurite: # Blob Storage emulator
+    image: mcr.microsoft.com/azure-storage/azurite
+    ports: [ "10000:10000" ]

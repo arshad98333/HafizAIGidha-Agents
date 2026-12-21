@@ -1,0 +1,35 @@
+name: deploy
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [ dev, staging, prod ]
+        default: dev
+permissions:
+  id-token: write # OIDC federated credentials: no stored cloud secrets
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'dev' }} # prod requires a reviewer in GitHub
+    if: vars.AZURE_SUBSCRIPTION_ID != ''
+    env:
+      AZURE_ENV_NAME: ${{ vars.AZURE_ENV_NAME }}
+      AZURE_LOCATION: uaenorth
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      GHIDHA_STAGE: ${{ inputs.environment || 'dev' }}
+      GHIDHA_OWNER_EMAIL: ${{ vars.GHIDHA_OWNER_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Azure/setup-azd@v2
+      - name: azd login (OIDC)
+        run: |
+          azd auth login --client-id "${{ vars.AZURE_CLIENT_ID }}" \
+            --federated-credential-provider github --tenant-id "${{ vars.AZURE_TENANT_ID }}"
+      - name: What-if
+        run: azd provision --preview --no-prompt
+      - name: Provision and deploy
+        run: azd up --no-prompt

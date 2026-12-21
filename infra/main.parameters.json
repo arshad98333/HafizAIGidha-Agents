@@ -1,0 +1,39 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": {
+      "value": "${AZURE_ENV_NAME}"
+    },
+    "location": {
+      "value": "${AZURE_LOCATION=uaenorth}"
+    },
+    "stage": {
+      "value": "${GHIDHA_STAGE=dev}"
+    },
+    "modelFailoverLocation": {
+      "value": "${GHIDHA_MODEL_FAILOVER_LOCATION=}"
+    },
+    "principalId": {
+      "value": "${AZURE_PRINCIPAL_ID}"
+    },
+    "ownerEmail": {
+      "value": "${GHIDHA_OWNER_EMAIL=}"
+    },
+    "entraApiAudience": {
+      "value": "${GHIDHA_ENTRA_API_AUDIENCE=}"
+    },
+    "apiImage": {
+      "value": "${SERVICE_API_IMAGE_NAME=mcr.microsoft.com/k8se/quickstart:latest}"
+    },
+    "deployCaseStore": {
+      "value": "${GHIDHA_DEPLOY_CASE_STORE=false}"
+    },
+    "keylessPolicyEffect": {
+      "value": "${GHIDHA_KEYLESS_POLICY_EFFECT=Deny}"
+    },
+    "deployRedis": {
+      "value": "${GHIDHA_DEPLOY_REDIS=false}"
+    }
+  }
+}

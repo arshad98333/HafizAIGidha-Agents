@@ -1,0 +1,67 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:  # durable Case-graph checkpoints: the restart test runs against a real server
+        image: postgres:16
+        env: { POSTGRES_USER: ghidha, POSTGRES_PASSWORD: ci-only, POSTGRES_DB: ghidha }
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U ghidha" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      GHIDHA_TEST_PG_CONNINFO: host=localhost port=5432 dbname=ghidha user=ghidha password=ci-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12
+      - run: uv sync
+      - name: Lint and format
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Types (strict on packages and apps)
+        run: uv run mypy packages apps
+      - name: Unit, contract, graph trajectory and API tests (85% floor on domain, agents, rag)
+        run: >
+          uv run pytest --cov=ghidha_domain --cov=ghidha_agents --cov=ghidha_rag
+          --cov=ghidha_adapters --cov=ghidha_api --cov-fail-under=85
+      - name: Committed corpus matches the sources
+        run: uv run python -m ghidha_rag.build_corpus --check
+      - name: Retrieval eval (local baseline gate) and ablation
+        run: |
+          uv run python -m evals.runners.retrieval_eval --gate baseline
+          uv run python -m evals.runners.retrieval_eval --ablation
+      - name: Answer eval and red team (offline; 0 release recommendations allowed)
+        env: { GHIDHA_AUTH_DISABLED: 'true' }
+        run: uv run python -m evals.runners.answer_eval
+      - name: Regression gate against committed baselines
+        run: |
+          uv run python -m evals.loop.compare --kind retrieval --current "$(ls -t evals/results/*retrieval-local-pipeline*.json | head -1)"
+          uv run python -m evals.loop.compare --kind answers --current "$(ls -t evals/results/*answers*.json | head -1)"
+      - name: Trajectory evals (case agents, 35 runs)
+        run: uv run python -m evals.loop.trajectory
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: eval-results, path: evals/results/, retention-days: 14 }
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: az bicep install && az bicep build --file infra/main.bicep && az bicep lint --file infra/main.bicep
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image (v1 finding V8)
+        run: docker build -t ghidha-api:ci .
+      - name: Smoke test the image
+        run: |
+          docker run -d -p 8000:8000 -e GHIDHA_AUTH_DISABLED=true --name api ghidha-api:ci
+          for i in $(seq 1 30); do curl -fsS localhost:8000/ready && break; sleep 1; done
+          curl -fsS -N -X POST localhost:8000/ask -H 'content-type: application/json' \
+            -d '{"question":"What documents are needed to import chilled meat into the UAE?"}' | tail -3

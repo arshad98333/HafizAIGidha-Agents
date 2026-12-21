@@ -1,0 +1,27 @@
+{
+  "corpus_version": "2026.12.21",
+  "source_hash": "d849e0dbff7d6efbac9eb064af10e2f81370d64f81c2ca7860d59975516853f0",
+  "source_files": [
+    "01_uae_food_law.json",
+    "02_saudi_arabia_food_law.json",
+    "03_qatar_food_law.json",
+    "04_kuwait_food_law.json",
+    "05_oman_food_law.json",
+    "06_bahrain_food_law.json"
+  ],
+  "chunks": 110,
+  "by_jurisdiction": {
+    "AE": 17,
+    "SA": 17,
+    "QA": 17,
+    "KW": 19,
+    "OM": 20,
+    "BH": 20
+  },
+  "by_language": {
+    "en": 103,
+    "mixed": 7
+  },
+  "licence_check": "pending-admin-approval",
+  "approved_by": null
+}

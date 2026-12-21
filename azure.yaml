@@ -1,0 +1,23 @@
+# Azure Developer CLI: `azd up` provisions infra/main.bicep and deploys the API container.
+name: ghidha-v2
+metadata:
+  template: ghidha-v2@0.1.0
+infra:
+  provider: bicep
+  path: infra
+  module: main
+services:
+  api:
+    project: .
+    language: docker
+    host: containerapp
+    docker:
+      path: Dockerfile
+      remoteBuild: true
+hooks:
+  postprovision:
+    shell: sh
+    run: |
+      echo "Provisioned. Next: ingest the corpus with the ingestion identity, then run the retrieval eval against Azure:"
+      echo "  GHIDHA_USE_FAKES=false python -m ghidha_adapters.ingest"
+      echo "  GHIDHA_USE_FAKES=false python -m evals.runners.retrieval_eval --backend azure --gate plan"

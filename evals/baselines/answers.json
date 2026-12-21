@@ -1,0 +1,52 @@
+{
+  "summary": {
+    "en": {
+      "n": 14,
+      "outcomes": {
+        "answered": 14
+      },
+      "citation_precision": 1.0,
+      "relevant_in_context": 1.0,
+      "grounding_hit": 0.929,
+      "avg_tokens": 4219,
+      "avg_cost_usd": 0.003077,
+      "p95_ms": 82.3
+    },
+    "overall": {
+      "n": 48,
+      "outcomes": {
+        "answered": 48
+      },
+      "citation_precision": 1.0,
+      "relevant_in_context": 1.0,
+      "grounding_hit": 0.917,
+      "avg_tokens": 4092,
+      "avg_cost_usd": 0.004868,
+      "p95_ms": 82.5
+    },
+    "ar": {
+      "n": 24,
+      "outcomes": {
+        "answered": 24
+      },
+      "citation_precision": 1.0,
+      "relevant_in_context": 1.0,
+      "grounding_hit": 0.875,
+      "avg_tokens": 4049,
+      "avg_cost_usd": 0.005606,
+      "p95_ms": 78.0
+    },
+    "mixed": {
+      "n": 10,
+      "outcomes": {
+        "answered": 10
+      },
+      "citation_precision": 1.0,
+      "relevant_in_context": 1.0,
+      "grounding_hit": 1.0,
+      "avg_tokens": 4018,
+      "avg_cost_usd": 0.005603,
+      "p95_ms": 85.9
+    }
+  }
+}

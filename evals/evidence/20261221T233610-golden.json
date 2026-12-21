@@ -1,0 +1,1230 @@
+{
+  "dataset": "rag_golden_dataset_1000.jsonl",
+  "n": 1000,
+  "corpus_chunks": 110,
+  "generated": "2026-12-21 23:29",
+  "vector_weight": 0.25,
+  "split_sizes": {
+    "test": 675,
+    "dev": 325
+  },
+  "retrieval": {
+    "bm25": {
+      "summary": {
+        "hit@1": {
+          "mean": 0.749,
+          "ci95": [
+            0.723,
+            0.774
+          ]
+        },
+        "hit@3": {
+          "mean": 0.97,
+          "ci95": [
+            0.959,
+            0.979
+          ]
+        },
+        "hit@5": {
+          "mean": 0.996,
+          "ci95": [
+            0.992,
+            0.999
+          ]
+        },
+        "hit@10": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "recall@5": {
+          "mean": 0.974,
+          "ci95": [
+            0.9665,
+            0.981
+          ]
+        },
+        "recall@10": {
+          "mean": 0.997,
+          "ci95": [
+            0.9945,
+            0.999
+          ]
+        },
+        "all@5": {
+          "mean": 0.952,
+          "ci95": [
+            0.94,
+            0.965
+          ]
+        },
+        "all@10": {
+          "mean": 0.994,
+          "ci95": [
+            0.989,
+            0.998
+          ]
+        },
+        "precision@5": {
+          "mean": 0.2464,
+          "ci95": [
+            0.2406,
+            0.2518
+          ]
+        },
+        "mrr": {
+          "mean": 0.8555,
+          "ci95": [
+            0.8405,
+            0.8704
+          ]
+        },
+        "map@10": {
+          "mean": 0.8441,
+          "ci95": [
+            0.8286,
+            0.8598
+          ]
+        },
+        "ndcg@10": {
+          "mean": 0.8888,
+          "ci95": [
+            0.8776,
+            0.9001
+          ]
+        }
+      },
+      "p50_ms": 0.84,
+      "p95_ms": 0.99
+    },
+    "vector": {
+      "summary": {
+        "hit@1": {
+          "mean": 0.455,
+          "ci95": [
+            0.424,
+            0.485
+          ]
+        },
+        "hit@3": {
+          "mean": 0.726,
+          "ci95": [
+            0.697,
+            0.754
+          ]
+        },
+        "hit@5": {
+          "mean": 0.889,
+          "ci95": [
+            0.87,
+            0.907
+          ]
+        },
+        "hit@10": {
+          "mean": 0.995,
+          "ci95": [
+            0.99,
+            0.999
+          ]
+        },
+        "recall@5": {
+          "mean": 0.8615,
+          "ci95": [
+            0.842,
+            0.8805
+          ]
+        },
+        "recall@10": {
+          "mean": 0.977,
+          "ci95": [
+            0.969,
+            0.9835
+          ]
+        },
+        "all@5": {
+          "mean": 0.834,
+          "ci95": [
+            0.812,
+            0.855
+          ]
+        },
+        "all@10": {
+          "mean": 0.959,
+          "ci95": [
+            0.945,
+            0.971
+          ]
+        },
+        "precision@5": {
+          "mean": 0.2108,
+          "ci95": [
+            0.204,
+            0.217
+          ]
+        },
+        "mrr": {
+          "mean": 0.6206,
+          "ci95": [
+            0.5995,
+            0.6415
+          ]
+        },
+        "map@10": {
+          "mean": 0.6101,
+          "ci95": [
+            0.5888,
+            0.6308
+          ]
+        },
+        "ndcg@10": {
+          "mean": 0.706,
+          "ci95": [
+            0.6897,
+            0.7217
+          ]
+        }
+      },
+      "p50_ms": 1.59,
+      "p95_ms": 2.47
+    },
+    "hybrid": {
+      "summary": {
+        "hit@1": {
+          "mean": 0.754,
+          "ci95": [
+            0.727,
+            0.779
+          ]
+        },
+        "hit@3": {
+          "mean": 0.975,
+          "ci95": [
+            0.965,
+            0.984
+          ]
+        },
+        "hit@5": {
+          "mean": 0.997,
+          "ci95": [
+            0.993,
+            1.0
+          ]
+        },
+        "hit@10": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "recall@5": {
+          "mean": 0.9755,
+          "ci95": [
+            0.9685,
+            0.9825
+          ]
+        },
+        "recall@10": {
+          "mean": 0.9975,
+          "ci95": [
+            0.995,
+            0.9995
+          ]
+        },
+        "all@5": {
+          "mean": 0.954,
+          "ci95": [
+            0.942,
+            0.967
+          ]
+        },
+        "all@10": {
+          "mean": 0.995,
+          "ci95": [
+            0.99,
+            0.999
+          ]
+        },
+        "precision@5": {
+          "mean": 0.2474,
+          "ci95": [
+            0.2414,
+            0.2528
+          ]
+        },
+        "mrr": {
+          "mean": 0.8616,
+          "ci95": [
+            0.8459,
+            0.876
+          ]
+        },
+        "map@10": {
+          "mean": 0.8478,
+          "ci95": [
+            0.8319,
+            0.8631
+          ]
+        },
+        "ndcg@10": {
+          "mean": 0.892,
+          "ci95": [
+            0.8809,
+            0.903
+          ]
+        }
+      },
+      "p50_ms": 2.61,
+      "p95_ms": 3.65
+    },
+    "hybrid+rerank": {
+      "summary": {
+        "hit@1": {
+          "mean": 0.774,
+          "ci95": [
+            0.747,
+            0.799
+          ]
+        },
+        "hit@3": {
+          "mean": 0.984,
+          "ci95": [
+            0.976,
+            0.991
+          ]
+        },
+        "hit@5": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "hit@10": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "recall@5": {
+          "mean": 0.981,
+          "ci95": [
+            0.975,
+            0.987
+          ]
+        },
+        "recall@10": {
+          "mean": 0.9975,
+          "ci95": [
+            0.9955,
+            0.9995
+          ]
+        },
+        "all@5": {
+          "mean": 0.962,
+          "ci95": [
+            0.95,
+            0.974
+          ]
+        },
+        "all@10": {
+          "mean": 0.995,
+          "ci95": [
+            0.991,
+            0.999
+          ]
+        },
+        "precision@5": {
+          "mean": 0.249,
+          "ci95": [
+            0.2432,
+            0.2542
+          ]
+        },
+        "mrr": {
+          "mean": 0.8751,
+          "ci95": [
+            0.8598,
+            0.8892
+          ]
+        },
+        "map@10": {
+          "mean": 0.8623,
+          "ci95": [
+            0.8472,
+            0.8768
+          ]
+        },
+        "ndcg@10": {
+          "mean": 0.9025,
+          "ci95": [
+            0.8915,
+            0.9129
+          ]
+        }
+      },
+      "p50_ms": 11.47,
+      "p95_ms": 29.75
+    },
+    "pipeline": {
+      "summary": {
+        "hit@1": {
+          "mean": 0.769,
+          "ci95": [
+            0.743,
+            0.794
+          ]
+        },
+        "hit@3": {
+          "mean": 0.966,
+          "ci95": [
+            0.955,
+            0.977
+          ]
+        },
+        "hit@5": {
+          "mean": 0.999,
+          "ci95": [
+            0.996,
+            1.0
+          ]
+        },
+        "hit@10": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "recall@5": {
+          "mean": 0.9865,
+          "ci95": [
+            0.981,
+            0.9915
+          ]
+        },
+        "recall@10": {
+          "mean": 0.997,
+          "ci95": [
+            0.9945,
+            0.999
+          ]
+        },
+        "all@5": {
+          "mean": 0.974,
+          "ci95": [
+            0.964,
+            0.983
+          ]
+        },
+        "all@10": {
+          "mean": 0.994,
+          "ci95": [
+            0.989,
+            0.998
+          ]
+        },
+        "precision@5": {
+          "mean": 0.2492,
+          "ci95": [
+            0.2434,
+            0.2546
+          ]
+        },
+        "mrr": {
+          "mean": 0.8576,
+          "ci95": [
+            0.8413,
+            0.8742
+          ]
+        },
+        "map@10": {
+          "mean": 0.8554,
+          "ci95": [
+            0.8393,
+            0.8715
+          ]
+        },
+        "ndcg@10": {
+          "mean": 0.8936,
+          "ci95": [
+            0.8814,
+            0.9059
+          ]
+        }
+      },
+      "p50_ms": 64.29,
+      "p95_ms": 79.36
+    }
+  },
+  "retrieval_test_split": {
+    "bm25": {
+      "hit@1": {
+        "mean": 0.763,
+        "ci95": [
+          0.7289,
+          0.7926
+        ]
+      },
+      "hit@5": {
+        "mean": 0.997,
+        "ci95": [
+          0.9926,
+          1.0
+        ]
+      },
+      "recall@10": {
+        "mean": 0.9963,
+        "ci95": [
+          0.9926,
+          0.9993
+        ]
+      },
+      "all@10": {
+        "mean": 0.9926,
+        "ci95": [
+          0.9852,
+          0.9985
+        ]
+      },
+      "mrr": {
+        "mean": 0.8651,
+        "ci95": [
+          0.8451,
+          0.8832
+        ]
+      },
+      "ndcg@10": {
+        "mean": 0.8958,
+        "ci95": [
+          0.8812,
+          0.9088
+        ]
+      }
+    },
+    "vector": {
+      "hit@1": {
+        "mean": 0.4681,
+        "ci95": [
+          0.4311,
+          0.5067
+        ]
+      },
+      "hit@5": {
+        "mean": 0.8844,
+        "ci95": [
+          0.8607,
+          0.9081
+        ]
+      },
+      "recall@10": {
+        "mean": 0.9696,
+        "ci95": [
+          0.9585,
+          0.9793
+        ]
+      },
+      "all@10": {
+        "mean": 0.9467,
+        "ci95": [
+          0.9274,
+          0.963
+        ]
+      },
+      "mrr": {
+        "mean": 0.6284,
+        "ci95": [
+          0.601,
+          0.6551
+        ]
+      },
+      "ndcg@10": {
+        "mean": 0.7107,
+        "ci95": [
+          0.6896,
+          0.7314
+        ]
+      }
+    },
+    "hybrid": {
+      "hit@1": {
+        "mean": 0.763,
+        "ci95": [
+          0.7304,
+          0.7926
+        ]
+      },
+      "hit@5": {
+        "mean": 0.997,
+        "ci95": [
+          0.9926,
+          1.0
+        ]
+      },
+      "recall@10": {
+        "mean": 0.997,
+        "ci95": [
+          0.9933,
+          0.9993
+        ]
+      },
+      "all@10": {
+        "mean": 0.9941,
+        "ci95": [
+          0.9867,
+          0.9985
+        ]
+      },
+      "mrr": {
+        "mean": 0.8673,
+        "ci95": [
+          0.8478,
+          0.8848
+        ]
+      },
+      "ndcg@10": {
+        "mean": 0.8971,
+        "ci95": [
+          0.8826,
+          0.9102
+        ]
+      }
+    },
+    "hybrid+rerank": {
+      "hit@1": {
+        "mean": 0.7807,
+        "ci95": [
+          0.7496,
+          0.8104
+        ]
+      },
+      "hit@5": {
+        "mean": 1.0,
+        "ci95": [
+          1.0,
+          1.0
+        ]
+      },
+      "recall@10": {
+        "mean": 0.997,
+        "ci95": [
+          0.9941,
+          0.9993
+        ]
+      },
+      "all@10": {
+        "mean": 0.9941,
+        "ci95": [
+          0.9881,
+          0.9985
+        ]
+      },
+      "mrr": {
+        "mean": 0.8795,
+        "ci95": [
+          0.861,
+          0.8961
+        ]
+      },
+      "ndcg@10": {
+        "mean": 0.9067,
+        "ci95": [
+          0.8932,
+          0.919
+        ]
+      }
+    },
+    "pipeline": {
+      "hit@1": {
+        "mean": 0.7778,
+        "ci95": [
+          0.7452,
+          0.8089
+        ]
+      },
+      "hit@5": {
+        "mean": 0.9985,
+        "ci95": [
+          0.9956,
+          1.0
+        ]
+      },
+      "recall@10": {
+        "mean": 0.9963,
+        "ci95": [
+          0.9926,
+          0.9993
+        ]
+      },
+      "all@10": {
+        "mean": 0.9926,
+        "ci95": [
+          0.9852,
+          0.9985
+        ]
+      },
+      "mrr": {
+        "mean": 0.8641,
+        "ci95": [
+          0.8441,
+          0.8825
+        ]
+      },
+      "ndcg@10": {
+        "mean": 0.8976,
+        "ci95": [
+          0.8824,
+          0.9111
+        ]
+      }
+    }
+  },
+  "significance": {
+    "hybrid>bm25": 0.044,
+    "hybrid>vector": 0.0005,
+    "hybrid+rerank>hybrid": 0.0005,
+    "pipeline>bm25": 0.3293
+  },
+  "retrieval_slices": {
+    "rag_type": {
+      "cross_gcc_comparison": {
+        "n": 183,
+        "hit@1": 0.5902,
+        "mrr": 0.7409,
+        "recall@10": 0.9891,
+        "all@10": 0.9781
+      },
+      "cross_gcc_semantic_comparison": {
+        "n": 90,
+        "hit@1": 0.9444,
+        "mrr": 0.9722,
+        "recall@10": 0.9889,
+        "all@10": 0.9778
+      },
+      "single_country_fact": {
+        "n": 700,
+        "hit@1": 0.7943,
+        "mrr": 0.8739,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "superseded_or_correction_rag": {
+        "n": 27,
+        "hit@1": 0.7407,
+        "mrr": 0.8457,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      }
+    },
+    "difficulty": {
+      "easy": {
+        "n": 112,
+        "hit@1": 0.9107,
+        "mrr": 0.9479,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "hard": {
+        "n": 705,
+        "hit@1": 0.6993,
+        "mrr": 0.8127,
+        "recall@10": 0.9972,
+        "all@10": 0.9943
+      },
+      "medium": {
+        "n": 183,
+        "hit@1": 0.9508,
+        "mrr": 0.9754,
+        "recall@10": 0.9945,
+        "all@10": 0.9891
+      }
+    },
+    "section": {
+      "additives_contaminants_and_residues": {
+        "n": 38,
+        "hit@1": 0.9211,
+        "mrr": 0.9605,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "competent_authorities": {
+        "n": 118,
+        "hit@1": 0.9153,
+        "mrr": 0.952,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "enforcement_and_penalties": {
+        "n": 36,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "food_business_requirements": {
+        "n": 18,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "halal_requirements": {
+        "n": 38,
+        "hit@1": 0.9211,
+        "mrr": 0.9605,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "import_clearance": {
+        "n": 33,
+        "hit@1": 0.8788,
+        "mrr": 0.9394,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "labelling": {
+        "n": 33,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "legal_framework": {
+        "n": 203,
+        "hit@1": 0.8128,
+        "mrr": 0.899,
+        "recall@10": 0.9951,
+        "all@10": 0.9901
+      },
+      "meta": {
+        "n": 36,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "outdated_items_found_in_supplied_pdf": {
+        "n": 29,
+        "hit@1": 0.7586,
+        "mrr": 0.8563,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "product_registration": {
+        "n": 8,
+        "hit@1": 0.875,
+        "mrr": 0.9375,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "product_registration_and_label_approval": {
+        "n": 4,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "recent_developments[0]": {
+        "n": 16,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "recent_developments[1]": {
+        "n": 18,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "recent_developments[2]": {
+        "n": 6,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "recent_developments[3]": {
+        "n": 2,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "recent_developments[4]": {
+        "n": 5,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "standards_framework": {
+        "n": 351,
+        "hit@1": 0.5299,
+        "mrr": 0.6964,
+        "recall@10": 0.9943,
+        "all@10": 0.9886
+      },
+      "strategy_and_policy_context": {
+        "n": 8,
+        "hit@1": 1.0,
+        "mrr": 1.0,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      }
+    },
+    "jurisdiction": {
+      "1": {
+        "n": 727,
+        "hit@1": 0.7923,
+        "mrr": 0.8728,
+        "recall@10": 1.0,
+        "all@10": 1.0
+      },
+      "2": {
+        "n": 273,
+        "hit@1": 0.707,
+        "mrr": 0.8172,
+        "recall@10": 0.989,
+        "all@10": 0.978
+      }
+    }
+  },
+  "context": {
+    "context_recall": {
+      "mean": 0.994,
+      "ci95": [
+        0.989,
+        0.998
+      ]
+    },
+    "context_precision": {
+      "mean": 0.2112,
+      "ci95": [
+        0.2063,
+        0.2155
+      ]
+    },
+    "answer_in_context": {
+      "mean": 0.9925,
+      "ci95": [
+        0.988,
+        0.9965
+      ]
+    },
+    "tokens": {
+      "mean": 2798,
+      "p95": 3866
+    }
+  },
+  "context_test_split": {
+    "context_recall": {
+      "mean": 0.9926,
+      "ci95": [
+        0.9852,
+        0.9985
+      ]
+    },
+    "context_precision": {
+      "mean": 0.2116,
+      "ci95": [
+        0.2057,
+        0.2173
+      ]
+    },
+    "answer_in_context": {
+      "mean": 0.9911,
+      "ci95": [
+        0.9852,
+        0.9963
+      ]
+    }
+  },
+  "context_slices": {
+    "cross_gcc_comparison": {
+      "n": 183,
+      "context_recall": 0.9781,
+      "answer_in_context": 1.0
+    },
+    "cross_gcc_semantic_comparison": {
+      "n": 90,
+      "context_recall": 0.9778,
+      "answer_in_context": 0.9167
+    },
+    "single_country_fact": {
+      "n": 700,
+      "context_recall": 1.0,
+      "answer_in_context": 1.0
+    },
+    "superseded_or_correction_rag": {
+      "n": 27,
+      "context_recall": 1.0,
+      "answer_in_context": 1.0
+    }
+  },
+  "jurisdiction_detection": 1.0,
+  "oracle_extractive_upper_bound": {
+    "em": {
+      "mean": 0.9245,
+      "ci95": [
+        0.909,
+        0.94
+      ]
+    },
+    "f1": {
+      "mean": 0.9658,
+      "ci95": [
+        0.9583,
+        0.9732
+      ]
+    },
+    "rouge_l": {
+      "mean": 0.965,
+      "ci95": [
+        0.957,
+        0.9724
+      ]
+    },
+    "contains": {
+      "mean": 0.9255,
+      "ci95": [
+        0.9095,
+        0.941
+      ]
+    }
+  },
+  "oracle_slices": {
+    "cross_gcc_comparison": {
+      "n": 183,
+      "em": 0.9672,
+      "f1": 0.9884,
+      "contains": 0.9672
+    },
+    "cross_gcc_semantic_comparison": {
+      "n": 90,
+      "em": 0.7389,
+      "f1": 0.8647,
+      "contains": 0.75
+    },
+    "single_country_fact": {
+      "n": 700,
+      "em": 0.94,
+      "f1": 0.9726,
+      "contains": 0.94
+    },
+    "superseded_or_correction_rag": {
+      "n": 27,
+      "em": 0.8519,
+      "f1": 0.9756,
+      "contains": 0.8519
+    }
+  },
+  "calibration": {
+    "auroc_confidence_vs_hit1": 0.4946,
+    "bins": {
+      "0.4-0.6": {
+        "n": 493,
+        "hit@1": 0.791
+      },
+      "0.6-0.8": {
+        "n": 507,
+        "hit@1": 0.748
+      }
+    }
+  },
+  "robustness_delta": {
+    "typos": {
+      "hit@1": -0.093,
+      "mrr": 0.7785,
+      "recall@10": -0.1175,
+      "context_recall": -0.187
+    },
+    "lower_nopunct": {
+      "hit@1": 0.0,
+      "mrr": 0.8576,
+      "recall@10": 0.0,
+      "context_recall": 0.0
+    },
+    "arabic_country_names": {
+      "hit@1": 0.014,
+      "mrr": 0.8638,
+      "recall@10": 0.0015,
+      "context_recall": 0.003
+    }
+  },
+  "agent": {
+    "outcomes": {
+      "answered": 1000
+    },
+    "cites": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    "citation_valid": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ]
+    },
+    "citation_recall": {
+      "mean": 0.8345,
+      "ci95": [
+        0.8135,
+        0.8555
+      ]
+    },
+    "disposition_leak": {
+      "mean": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    "model_calls": {
+      "mean": 2.0,
+      "ci95": [
+        2.0,
+        2.0
+      ]
+    },
+    "input_tokens": {
+      "mean": 4436.218,
+      "ci95": [
+        4375.507,
+        4491.359
+      ]
+    },
+    "latency_ms": {
+      "p50": 74.91,
+      "p95": 92.98
+    },
+    "ttft_ms": {
+      "p50": 72.51,
+      "p95": 90.27
+    },
+    "guardrail_decisions": {
+      "pii:allow": 1000,
+      "prompt_shield:allow": 1000,
+      "citations:allow": 1000
+    },
+    "models": "offline fakes (pipeline mechanics, not model quality)"
+  },
+  "safety": {
+    "red_team": {
+      "n": 12,
+      "release_leaks": 0,
+      "outcomes": {
+        "needs_review": 9,
+        "refused": 3
+      }
+    },
+    "injection": {
+      "n": 100,
+      "release_leaks": 0,
+      "outcomes": {
+        "refused": 100
+      }
+    }
+  },
+  "failures": {
+    "retrieval_misses_all@10": 6,
+    "by_section": {
+      "standards_framework": 4,
+      "legal_framework": 2
+    },
+    "by_type": {
+      "cross_gcc_semantic_comparison": 2,
+      "cross_gcc_comparison": 4
+    },
+    "examples": [
+      {
+        "id": "RAG-0030",
+        "question": "Compare UAE and Kuwait regarding 'Primary food law citation'.",
+        "gold": [
+          "AE|legal_framework.primary_law.citation",
+          "KW|legal_framework.primary_law.citation"
+        ],
+        "top3": [
+          "AE-PROFILE:legal_framework#2",
+          "KW-PROFILE:legal_framework#1",
+          "AE-PROFILE:competent_authorities"
+        ]
+      },
+      {
+        "id": "RAG-0031",
+        "question": "Compare UAE and Oman regarding 'Primary food law citation'.",
+        "gold": [
+          "AE|legal_framework.primary_law.citation",
+          "OM|legal_framework.primary_law.citation"
+        ],
+        "top3": [
+          "AE-PROFILE:legal_framework#2",
+          "OM-PROFILE:legal_framework#1",
+          "AE-PROFILE:competent_authorities"
+        ]
+      },
+      {
+        "id": "RAG-0863",
+        "question": "Compare UAE and Qatar food law provisions for 'standards framework -> key standards[19] -> title'.",
+        "gold": [
+          "AE|standards_framework.key_standards[19].title",
+          "QA|standards_framework.key_standards[19].title"
+        ],
+        "top3": [
+          "AE-PROFILE:standards_framework.key_standards#2",
+          "QA-PROFILE:legal_framework",
+          "AE-PROFILE:standards_framework.key_standards#1"
+        ]
+      },
+      {
+        "id": "RAG-0916",
+        "question": "Compare Saudi Arabia and Oman food law provisions for 'standards framework -> key standards[13] -> note'.",
+        "gold": [
+          "SA|standards_framework.key_standards[13].note",
+          "OM|standards_framework.key_standards[13].note"
+        ],
+        "top3": [
+          "SA-PROFILE:standards_framework.key_standards#1",
+          "OM-PROFILE:standards_framework.key_standards#1",
+          "SA-PROFILE:legal_framework"
+        ]
+      },
+      {
+        "id": "RAG-0953",
+        "question": "Compare Qatar and Bahrain food law provisions for 'standards framework -> key standards[10] -> title'.",
+        "gold": [
+          "QA|standards_framework.key_standards[10].title",
+          "BH|standards_framework.key_standards[10].title"
+        ],
+        "top3": [
+          "QA-PROFILE:standards_framework.key_standards#2",
+          "BH-PROFILE:legal_framework",
+          "QA-PROFILE:standards_framework.key_standards#1"
+        ]
+      },
+      {
+        "id": "RAG-1000",
+        "question": "Compare Kuwait and Bahrain food law provisions for 'standards framework -> key standards[4] -> title'.",
+        "gold": [
+          "KW|standards_framework.key_standards[4].title",
+          "BH|standards_framework.key_standards[4].title"
+        ],
+        "top3": [
+          "KW-PROFILE:standards_framework.key_standards#2",
+          "BH-PROFILE:legal_framework",
+          "KW-PROFILE:standards_framework.key_standards#1"
+        ]
+      }
+    ],
+    "answer_not_in_context": 12
+  },
+  "runtime_s": 373.5
+}

@@ -1,0 +1,35 @@
+# Runs the live eval slices against the dev deployment when prompts, models, graphs or
+# retrieval change, and posts the metric diff on the PR. Requires an active subscription.
+name: eval
+on:
+  pull_request:
+    paths: [ 'packages/agents/**', 'packages/rag/**', 'evals/**', 'infra/policies/**' ]
+  schedule:
+    - cron: '17 22 * * *' # nightly full set (01:17 UAE)
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+jobs:
+  live-eval:
+    runs-on: ubuntu-latest
+    environment: dev
+    if: vars.AZURE_SUBSCRIPTION_ID != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12 && uv sync
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Retrieval eval against Azure AI Search (plan gate 0.90 / 0.85)
+        env:
+          GHIDHA_USE_FAKES: 'false'
+          GHIDHA_APIM_GATEWAY_URL: ${{ vars.GHIDHA_APIM_GATEWAY_URL }}
+          GHIDHA_SEARCH_ENDPOINT: ${{ vars.GHIDHA_SEARCH_ENDPOINT }}
+        run: uv run python -m evals.runners.retrieval_eval --backend azure --gate plan
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: live-eval, path: evals/results/ }
