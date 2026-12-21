@@ -1,7 +1,7 @@
 name: deploy
+# Manual only until GitHub OIDC is set up (infra/scripts/setup-github-oidc.sh);
+# restore the push trigger after that.
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
     inputs:
       environment:

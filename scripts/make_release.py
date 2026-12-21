@@ -22,17 +22,27 @@ DIST = ROOT / "dist"
 
 # Directory names skipped wherever they appear.
 EXCLUDED_DIRS = {
-    ".git", ".venv", "venv", "node_modules", "dist",
-    "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
-    ".vscode", ".idea", ".azure", ".claude",
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    "dist",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".vscode",
+    ".idea",
+    ".azure",
+    ".claude",
 }
 
 # Paths (relative, POSIX style) skipped at any depth. Glob patterns allowed.
 EXCLUDED_PATHS = [
-    "CLAUDE.md",                              # coding-agent instructions, internal
-    "docs/archive",                           # v1 documents, superseded
-    "docs/HAFIZAL-GHIDHA_v2_build_plan.md",   # internal planning document
-    "evals/results/*.json",                   # local run output; committed runs live in evals/evidence
+    "CLAUDE.md",  # coding-agent instructions, internal
+    "docs/archive",  # v1 documents, superseded
+    "docs/HAFIZAL-GHIDHA_v2_build_plan.md",  # internal planning document
+    "evals/results/*.json",  # local run output; committed runs live in evals/evidence
     "*.py[cod]",
     ".coverage",
     ".DS_Store",

@@ -109,10 +109,22 @@ resource openaiApi 'Microsoft.ApiManagement/service/apis@2024-05-01' = {
     protocols: [ 'https' ]
     subscriptionRequired: false // callers authenticate with Entra tokens (validated in policy)
     serviceUrl: '${primaryOpenAiEndpoint}openai'
-    format: 'openapi-link'
-    value: 'https://raw.githubusercontent.com/Azure/azure-rest-api-specs/main/specification/cognitiveservices/data-plane/AzureOpenAI/inference/stable/2024-10-21/inference.json'
+    // No spec import: an external OpenAPI link can move (it did: 404) and fail the whole
+    // deployment. The gateway is a pass-through; the policy routes, limits and authenticates.
   }
 }
+
+// Pass-through operations: every Azure OpenAI path (chat/completions, embeddings, responses).
+var passthroughMethods = [ 'POST', 'GET' ]
+resource passthroughOps 'Microsoft.ApiManagement/service/apis/operations@2024-05-01' = [for m in passthroughMethods: {
+  parent: openaiApi
+  name: 'passthrough-${toLower(m)}'
+  properties: {
+    displayName: '${m} /*'
+    method: m
+    urlTemplate: '/*'
+  }
+}]
 
 resource apiPolicy 'Microsoft.ApiManagement/service/apis/policies@2024-05-01' = {
   parent: openaiApi
