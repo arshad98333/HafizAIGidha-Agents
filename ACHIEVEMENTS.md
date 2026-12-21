@@ -1,4 +1,4 @@
-# Achievements — HAFIZAL-GHIDHA v2
+# Achievements: HAFIZAL-GHIDHA v2
 
 What the project delivers, with measured numbers. Every figure below comes from a run in this repo:
 the 1,000-question golden evaluation (`docs/evaluation-report.md`, run `evals/evidence/20261221T233610-golden.json`), the test
@@ -27,14 +27,14 @@ unless marked otherwise. The qualifiers in *italics* belong next to the number w
   token budget **averaging 2.8k context tokens per question**.
 - Made the platform **fully keyless on 10 Azure services** (Managed Identity / Entra ID, no
   keys or connection strings). Enforced it with Azure Policy deny rules and GitHub OIDC CI.
-  Infrastructure is **15 Bicep modules / 65 ARM resources**, provisioned with `azd`.
-- Shipped with **270 automated tests at 96% line coverage**, **35/35 agent-trajectory checks**,
-  regression baselines and significance-gated evals. The project has 9 ADRs and runbooks for
+  Infrastructure is **15 Bicep modules / 66 ARM resources**, provisioned with `azd`.
+- Shipped with **290 automated tests at 94% line coverage**, **35/35 agent-trajectory checks**,
+  regression baselines and significance-gated evals. The project has 10 ADRs and runbooks for
   every alert.
 
 ## The numbers, and how they were calculated
 
-### Retrieval quality — 1,000 golden questions
+### Retrieval quality: 1,000 golden questions
 
 | Metric | Value | 95% CI | Held-out test (n=675) |
 |---|---|---|---|
@@ -88,20 +88,20 @@ Reranking adds **+1.3 MRR points over hybrid (p < 0.001)**. Hybrid beats vector-
 | Agent overhead latency, p50 / p95 | 75 / 93 ms *(excludes model and network time)* |
 | Retrieval pipeline latency, p50 / p95 | 64 / 79 ms *(local index)* |
 | Agent trajectories (tool order, interrupts, loops) | 35/35 pass |
-| Lowercase/no punctuation; Arabic country names | 0 and +1.4 pts Hit@1 change — robust |
-| Typos | −9 pts Hit@1 — known weakness, next fix |
-| Oracle extractive ceiling | EM 0.924, F1 0.966 — an upper bound, not a model score |
+| Lowercase/no punctuation; Arabic country names | 0 and +1.4 pts Hit@1 change (robust) |
+| Typos | −9 pts Hit@1 (known weakness, next fix) |
+| Oracle extractive ceiling | EM 0.924, F1 0.966 (an upper bound, not a model score) |
 
 ### Engineering scale
 
 | Item | Count |
 |---|---|
 | Source code | ~7.1k lines of Python across 5 packages + API |
-| Tests | 270 (2.7k lines), 96% line coverage, ruff + mypy clean |
+| Tests | 290 (3.0k lines), 94% line coverage, ruff + mypy clean |
 | Evaluation tooling | 1.3k lines: golden, retrieval, answer, red-team, trajectory, judge calibration (Cohen's κ), regression compare |
-| Infrastructure | 15 Bicep modules, 65 ARM resources, 4 KQL alerts with runbooks, budget alerts |
+| Infrastructure | 15 Bicep modules, 66 ARM resources, 4 KQL alerts with runbooks, budget alerts |
 | Keyless services | Azure OpenAI, Content Safety, AI Search, Blob Storage, Managed Redis, PostgreSQL, Key Vault, App Insights, ACR, APIM → OpenAI |
-| Architecture decisions | 9 ADRs |
+| Architecture decisions | 10 ADRs |
 | Estimated dev cost | ≈ $315–345/month plus tokens (UAE North, Azure retail prices) |
 
 ## Say it carefully

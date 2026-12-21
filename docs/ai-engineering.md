@@ -22,7 +22,7 @@ flowchart LR
   G1 & G2 & H & T --> TR[(Traces · App Insights)]
 ```
 
-## 1. Agent harness — `ghidha_agents/harness.py`
+## 1. Agent harness: `ghidha_agents/harness.py`
 
 The harness is the runtime around a model that makes it an agent: it owns the loop, not the
 model. It is used **inside** one graph node when a step needs the model to choose tools (the
@@ -69,7 +69,7 @@ flowchart LR
 | Product loop | `POST /review/answers/{id}` → golden candidate (`GET /review/golden-candidates`) + approved lesson → `/improve` adds it to the golden set → failing case becomes a fix task |
 | Judge calibration | `evals/loop/judge_calibration.py`: Cohen's kappa judge vs human consensus; the judge may gate only at κ ≥ 0.6 per language |
 
-## 3. Context engineering — `ghidha_agents/context_builder.py`
+## 3. Context engineering: `ghidha_agents/context_builder.py`
 
 Every model prompt is assembled from typed sections, not string concatenation.
 
@@ -85,7 +85,7 @@ Every model prompt is assembled from typed sections, not string concatenation.
 Upstream of the builder, the RAG pipeline already did rewrite → expand → hybrid search →
 filters → rerank → dedup → MMR → parent expansion → compression (docs/production-concepts.md).
 
-## 4. Tool design — `ghidha_agents/tools.py`
+## 4. Tool design: `ghidha_agents/tools.py`
 
 | Principle | Implementation |
 |---|---|
@@ -98,7 +98,7 @@ filters → rerank → dedup → MMR → parent expansion → compression (docs/
 | Scope from the request, not the model | `tenant_id` is injected; a model-supplied tenant is denied |
 | Same tools for internal agents and external AI clients | MCP server (`ghidha_api/mcp_server.py`) uses the registry |
 
-## 5. Memory architecture — `memory.py`, `long_term_memory.py`
+## 5. Memory architecture: `memory.py`, `long_term_memory.py`
 
 | Layer | What | Store (prod) | Lifetime | Written by |
 |---|---|---|---|---|
@@ -129,7 +129,7 @@ labelled as context and can never change the rules-engine outcome
 
 Deliberately **not** used: LLM supervisor, free agent-to-agent chat, model-decided outcomes.
 
-## 7. Guardrails — `ghidha_agents/guardrails.py`
+## 7. Guardrails: `ghidha_agents/guardrails.py`
 
 One pipeline, four stages, every decision recorded on the answer (`guardrails`) and traced.
 
@@ -164,7 +164,7 @@ One pipeline, four stages, every decision recorded on the answer (`guardrails`) 
 
 Reviewers see the full decision trace: `GET /traces/{request_id}`.
 
-## 10. Tracing — `ghidha_agents/tracing.py`
+## 10. Tracing: `ghidha_agents/tracing.py`
 
 One trace per request; spans for every graph node, every model attempt (GenAI semantic
 conventions: model, tier, purpose, tokens, cached tokens, TTFT, fallback step, error),

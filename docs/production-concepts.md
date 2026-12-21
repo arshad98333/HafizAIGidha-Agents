@@ -43,7 +43,7 @@ against mocked HTTP.
 | RAG optimisation layer | Rewrite, expand, hybrid, filter, rerank, compress, diversify, top-k | Model rewrite (AR/EN), glossary expansion, BM25 + vectors (RRF), pre-ranking filters (jurisdiction, tenant, topics, date in force), rerank, dedup, MMR, parent expansion, extractive compression, token budget | `tests/scenarios/test_rag_scenarios.py`, ablation below |
 | Token & cost (top 20) | Caching, routing, max_tokens, budgets, monitoring | Exact cache (Redis); semantic cache off by default; risk router fast/strong; `max_output_tokens` per node; budgets in state; cost per call; APIM per-user TPM + per-tenant monthly quota | `test_exact_cache_hit_makes_zero_model_calls`, `test_cost_and_token_accounting_per_call` |
 | RAG bottlenecks (top 20) | Data quality, stale knowledge, missing citations, error handling, HITL | Corpus versions + hash check; citation keys; fallback retriever (local index in the image); no-sources outcome instead of guessing | `test_fallback_retriever_uses_local_index_when_primary_fails`, `test_ask_with_retrieval_down_never_crashes...` |
-| Enterprise agent | Planner, memory, tool router, LLM | Code planner (graph edges), session memory, tool registry, tiered LLMs | — |
+| Enterprise agent | Planner, memory, tool router, LLM | Code planner (graph edges), session memory, tool registry, tiered LLMs | None |
 | 15 techniques | Semantic cache, prompt cache, permission-aware retrieval, dedup, evals | All implemented; semantic cache behind a flag | see above |
 | Final architecture | Cache → retrieval → rerank → prune → LLM → output with citations | Ask graph order exactly | `test_sse_contract_and_answer_record` |
 

@@ -39,6 +39,15 @@ class Settings(BaseSettings):
     entra_tenant_id: str = ""
     entra_api_audience: str = ""  # api://<app-id>
 
+    # Web UI sign-in (Google). Users sign in with a Google account; roles come from the
+    # role store (admins manage them in the UI). Emails in admin_emails are always Admin.
+    google_client_id: str = ""  # OAuth 2.0 web client ID; empty = Google sign-in off
+    admin_emails: str = ""  # comma-separated, e.g. "arshad@arshadify.online"
+    session_secret: str = ""  # HS256 key for the session cookie (Key Vault in Azure)
+    session_ttl_minutes: int = 480
+    default_tenant_id: str = "default"  # tenant of web-UI users until multi-tenant sign-up
+    web_dist_dir: str = "apps/web/dist"  # built UI; served at /app when present
+
     # Observability
     applicationinsights_connection_string: str = ""
 
@@ -79,4 +88,6 @@ def get_settings() -> Settings:
     s = Settings()
     if s.auth_disabled and s.env in ("staging", "prod"):
         raise RuntimeError("GHIDHA_AUTH_DISABLED is not allowed in staging or prod")
+    if s.google_client_id and s.env != "local" and len(s.session_secret) < 32:
+        raise RuntimeError("GHIDHA_SESSION_SECRET (>= 32 chars) is required with Google sign-in")
     return s

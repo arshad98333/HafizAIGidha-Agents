@@ -1,4 +1,4 @@
-# HAFIZAL-GHIDHA v2 — the agentic lifecycle, phase by phase
+# HAFIZAL-GHIDHA v2: the agentic lifecycle, phase by phase
 
 How this Arabic-first GCC food-compliance agent was built: for each phase of the agentic
 lifecycle, the **result**, what is **correct**, what **went wrong**, how the problem was
@@ -234,7 +234,7 @@ was compared as a field value. Fixed by recording presence by document kind.
   approver identity comes from the token, never from the request body.
 - The review queue covers both answers and cases.
 
-**Went wrong — found in hardening.** PostgreSQL was provisioned (and billing), but the Case graph
+**Went wrong, found in hardening.** PostgreSQL was provisioned (and billing), but the Case graph
 always used an **in-memory checkpointer**. Ownership metadata lived only in memory too. A restart
 or a second replica would have lost every case paused for review, and resumes would return 404.
 

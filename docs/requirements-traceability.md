@@ -12,7 +12,7 @@ repository today; later phases name where the evidence will live.
 | FR-3 Case intake → rules → memo → approval | Phase 3 | Trajectory eval, 50 scripted cases |
 | FR-4 Human checkpoints H1–H4 | Phase 3 | Checkpoint resume test across releases |
 | FR-5 Review queue incl. `needs_review` answers | Partly built | `GET /review-queue` (in-memory store; Postgres in Phase 3) |
-| FR-6 Bilingual PDF export | Phase 3 | — |
+| FR-6 Bilingual PDF export | Phase 3 | Not yet |
 | FR-7 Corpus versioning; answer records corpus version | Built | `build_corpus`, `manifest.json`, `corpus_version` on every answer |
 | FR-8 Feedback | Partly built | `POST /feedback` (in-memory store) |
 

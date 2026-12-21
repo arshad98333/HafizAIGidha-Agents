@@ -29,7 +29,7 @@ def render(r: dict[str, Any]) -> str:
     L: list[str] = []
     a = L.append
     pipe = r["retrieval"]["pipeline"]["summary"]
-    a("# Evaluation report — HAFIZAL-GHIDHA v2 on the 1,000-question golden set\n")
+    a("# Evaluation report: HAFIZAL-GHIDHA v2 on the 1,000-question golden set\n")
     a(
         f"Generated {r['generated']} · dataset `{r['dataset']}` · {r['n']} questions · corpus {r['corpus_chunks']} chunks · "
         f"dev/test split {r['split_sizes']} · fusion weight (vector arm) {r['vector_weight']} tuned on dev only · "
@@ -123,7 +123,7 @@ def render(r: dict[str, Any]) -> str:
         a(f"| {k} | {ci(o[k])} |")
     a(
         "\nThe oracle picks the context line closest to the reference, so it is the best any extractive "
-        "reader could do with this context — a ceiling, not a model score. Model answer EM/F1/ROUGE-L and "
+        "reader could do with this context: a ceiling, not a model score. Model answer EM/F1/ROUGE-L and "
         "LLM-judge faithfulness run with `--live` against the deployed models.\n"
     )
     a("| Question type | EM | F1 |\n|---|---|---|")
@@ -201,10 +201,10 @@ test split: the fusion weight was grid-searched on the 325-question dev split on
 
 Both fixes have regression tests (`tests/scenarios/test_golden_eval.py`).
 
-## 11. Limitations — read before quoting numbers
+## 11. Limitations: read before quoting numbers
 
 - **No LLM in the loop.** Offline runs use scripted fake models, so this measures retrieval,
-  context, citations, guards and orchestration — not the quality of generated answers.
+  context, citations, guards and orchestration, not the quality of generated answers.
   `--live` adds model EM/F1/ROUGE-L and judge faithfulness once Azure OpenAI is deployed.
 - **Latency excludes the model** and Azure network hops; it is the agent's own overhead.
 - **The oracle EM/F1 is a ceiling**, not a system score.

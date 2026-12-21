@@ -1,6 +1,6 @@
 # ADR 0003 · UAE North, in-region by default
 
-Status: proposed — needs the availability check and a customer decision · 2026-12-21
+Status: proposed, needs the availability check and a customer decision · 2026-12-21
 
 **Decision.** All customer data in UAE North (`location` is restricted to UAE regions in
 `infra/main.bicep`). Model deployments use the regional `Standard` SKU. A second region for

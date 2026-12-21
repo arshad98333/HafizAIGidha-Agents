@@ -5,7 +5,11 @@
     POST /cases               open a case (Idempotency-Key supported); runs to the first checkpoint
     GET  /cases/{id}          state and the pending checkpoint
     POST /cases/{id}/resume   answer H1/H2/H3/H4 (role-checked; identity from the token)
+    GET  /cases               cases in the caller's tenant (own cases; reviewers see all)
+    GET  /simulate/catalog    products the simulator and rules engine know
     GET  /review-queue        needs_review answers + cases waiting on a person
+    /auth/*, /admin/*         web UI sign-in and role management (accounts.py)
+    GET  /app/*               the web UI (built from apps/web)
     POST /feedback            thumbs up/down
     GET  /health /ready /metrics
 
@@ -20,11 +24,12 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from ghidha_adapters.checkpoint import open_checkpointer
 from ghidha_adapters.factory import build_ask_deps, build_case_deps, build_object_store
 from ghidha_adapters.settings import get_settings
@@ -40,6 +45,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .accounts import AccountStore, build_router
 from .auth import Principal, require
 from .platform import CorrelationMiddleware, Idempotency, Metrics, RateLimiter, correlation_id
 
@@ -173,6 +179,8 @@ def create_app(
         if close_saver is not None:  # durable store: rebuild the review-queue index after a restart
             app.state.store.cases.update(await rehydrate_case_index(saver))
         app.state.objects = build_object_store(settings)  # Blob Storage (keyless) or in-memory
+        app.state.accounts = AccountStore(app.state.objects, set(settings.admin_emails.split(",")))
+        await app.state.accounts.load()
         app.state.metrics = Metrics()
         app.state.limiter = RateLimiter(settings.rate_limit_per_minute, settings.rate_limit_burst)
         app.state.idempotency = Idempotency()
@@ -185,6 +193,7 @@ def create_app(
 
     app = FastAPI(title="HAFIZAL-GHIDHA v2", version="0.2.0", lifespan=lifespan)
     app.add_middleware(CorrelationMiddleware)
+    app.include_router(build_router())
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -343,6 +352,21 @@ def create_app(
 
         return EventSourceResponse(events())
 
+    @app.get("/simulate/catalog")
+    async def simulate_catalog(_: Annotated[Principal, Depends(require("simulate"))]) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": p.id,
+                "name_en": p.name_en,
+                "name_ar": p.name_ar,
+                "regime": p.regime,
+                "min_c": p.min_c,
+                "max_c": p.max_c,
+                "required_evidence": list(p.required_evidence),
+            }
+            for p in CATALOG.values()
+        ]
+
     @app.post("/simulate")
     async def simulate_route(
         body: SimulateRequest, _: Principal = Depends(rate_limited("simulate"))
@@ -404,6 +428,7 @@ def create_app(
         request.app.state.store.cases[case_id] = {
             "tenant_id": principal.tenant_id,
             "created_by": principal.subject,
+            "created_at": time.time(),
         }
         request.app.state.idempotency.put(principal.subject, idempotency_key, case_id)
         await request.app.state.case_graph.ainvoke(
@@ -424,6 +449,33 @@ def create_app(
             )
         request.app.state.metrics.inc("cases_created_total")
         return await _case_view(request, case_id)
+
+    @app.get("/cases")
+    async def list_cases(
+        request: Request, principal: Annotated[Principal, Depends(require("case:own"))]
+    ) -> list[dict[str, Any]]:
+        """Newest first. Importers see their own cases; officers and seniors see the tenant's."""
+        sees_all = "case:approve" in principal.permissions
+        out = []
+        for case_id, meta in request.app.state.store.cases.items():
+            if meta["tenant_id"] != principal.tenant_id:
+                continue
+            if not sees_all and meta.get("created_by") != principal.subject:
+                continue
+            view = await _case_view(request, case_id)
+            final = view["final"] or {}
+            out.append(
+                {
+                    "case_id": case_id,
+                    "created_by": meta.get("created_by"),
+                    "created_at": meta.get("created_at"),
+                    "stage": view["stage"],
+                    "checkpoint": (view["pending"] or {}).get("checkpoint"),
+                    "outcome": final.get("outcome") or (view["assessment"] or {}).get("outcome"),
+                    "final": bool(view["final"]),
+                }
+            )
+        return sorted(out, key=lambda c: c["created_at"] or 0, reverse=True)
 
     @app.get("/cases/{case_id}")
     async def get_case(
@@ -612,7 +664,50 @@ def create_app(
         )
         request.app.state.metrics.inc("feedback_total", rating=body.rating)
 
+    web_root = Path(settings.web_dist_dir).resolve()
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> RedirectResponse:
+        return RedirectResponse("/app/")
+
+    @app.get("/app", include_in_schema=False)
+    @app.get("/app/{path:path}", include_in_schema=False)
+    async def web(path: str = "") -> FileResponse:
+        """The built UI. Unknown paths fall back to index.html (client-side routes)."""
+        index = web_root / "index.html"
+        if not index.is_file():
+            raise HTTPException(404, "web UI not built (cd apps/web && npm ci && npm run build)")
+        target = (web_root / path).resolve()
+        hashed = target.is_file() and target.is_relative_to(web_root) and path.startswith("assets/")
+        file = target if (target.is_file() and target.is_relative_to(web_root)) else index
+        headers = dict(WEB_SECURITY_HEADERS)
+        headers["Cache-Control"] = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return FileResponse(file, headers=headers)
+
     return app
+
+
+# Google Identity Services runs in an iframe/popup from accounts.google.com; nothing else is
+# loaded from outside this origin.
+WEB_SECURITY_HEADERS = {
+    "Content-Security-Policy": "; ".join(
+        [
+            "default-src 'self'",
+            "script-src 'self' https://accounts.google.com/gsi/client",
+            "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+            "frame-src https://accounts.google.com/gsi/",
+            "connect-src 'self' https://accounts.google.com/gsi/",
+            "img-src 'self' data: https://*.googleusercontent.com",
+            "font-src 'self'",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+    ),
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 app = create_app()

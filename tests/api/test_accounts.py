@@ -1,0 +1,263 @@
+"""Web UI sign-in (Google ID tokens), session cookie, CSRF and role-based access control."""
+
+import time
+from types import SimpleNamespace
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+CLIENT_ID = "test-client.apps.googleusercontent.com"
+ADMIN = "arshad@arshadify.online"
+CSRF = {"x-ghidha-csrf": "1"}
+
+_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+class FakeJwks:
+    """Stands in for Google's published signing keys."""
+
+    def get_signing_key_from_jwt(self, token):
+        return SimpleNamespace(key=_KEY.public_key())
+
+
+def google_token(
+    email, *, aud=CLIENT_ID, iss="https://accounts.google.com", verified=True, key=_KEY, name="A User"
+):
+    now = int(time.time())
+    claims = {
+        "iss": iss,
+        "aud": aud,
+        "sub": f"g-{email}",
+        "email": email,
+        "email_verified": verified,
+        "name": name,
+        "picture": "https://lh3.googleusercontent.com/a/x",
+        "iat": now,
+        "exp": now + 600,
+    }
+    return jwt.encode(claims, key, algorithm="RS256")
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("GHIDHA_AUTH_DISABLED", "false")
+    monkeypatch.setenv("GHIDHA_GOOGLE_CLIENT_ID", CLIENT_ID)
+    monkeypatch.setenv("GHIDHA_ADMIN_EMAILS", ADMIN)
+    from ghidha_api.main import create_app
+
+    with TestClient(create_app()) as c:
+        c.app.state.google_jwks = FakeJwks()
+        yield c
+
+
+def sign_in(c, email, **kw):
+    return c.post("/auth/google", json={"credential": google_token(email, **kw)})
+
+
+def test_auth_config_is_public_and_names_the_client(client):
+    cfg = client.get("/auth/config").json()
+    assert cfg == {"google_client_id": CLIENT_ID, "dev_sign_in": True}
+
+
+def test_configured_admin_signs_in_with_google_and_gets_every_permission(client):
+    r = sign_in(client, "Arshad@Arshadify.online", name="Arshad")
+    assert r.status_code == 200
+    me = client.get("/auth/me").json()
+    assert me["email"] == ADMIN and me["name"] == "Arshad" and me["method"] == "google"
+    assert me["roles"] == ["Admin"]
+    assert {"users:admin", "ask", "case:signoff", "ops:read", "simulate"} <= set(me["permissions"])
+    cookie = r.headers["set-cookie"].lower()
+    assert "httponly" in cookie and "samesite=lax" in cookie
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"aud": "someone-elses-client"},
+        {"iss": "https://evil.example.com"},
+        {"verified": False},
+        {"key": rsa.generate_private_key(public_exponent=65537, key_size=2048)},
+    ],
+    ids=["wrong-audience", "wrong-issuer", "unverified-email", "wrong-signature"],
+)
+def test_bad_google_tokens_are_refused(client, kw):
+    assert sign_in(client, ADMIN, **kw).status_code == 401
+    assert client.get("/auth/me").status_code == 401
+
+
+def test_new_user_has_no_access_until_an_admin_grants_a_role(client):
+    sign_in(client, "officer@example.com")
+    assert client.get("/auth/me").json()["roles"] == []
+    assert (
+        client.post("/ask", json={"question": "Import documents for Oman?"}, headers=CSRF).status_code == 403
+    )
+
+    admin = TestClient(client.app)
+    sign_in(admin, ADMIN)
+    r = admin.put("/admin/users/officer@example.com", json={"roles": ["QA.Officer"]}, headers=CSRF)
+    assert r.status_code == 200 and r.json()["roles"] == ["QA.Officer"]
+
+    # the change applies on the next request: roles are read from the store, not the cookie
+    assert (
+        client.post("/ask", json={"question": "Import documents for Oman?"}, headers=CSRF).status_code == 200
+    )
+    assert client.get("/admin/users").status_code == 403
+
+
+def test_cookie_requests_that_change_state_need_the_csrf_header(client):
+    sign_in(client, ADMIN)
+    assert client.post("/ask", json={"question": "Import documents for Oman?"}).status_code == 403
+    assert (
+        client.post("/ask", json={"question": "Import documents for Oman?"}, headers=CSRF).status_code == 200
+    )
+
+
+def test_admin_guards_prevent_lockout_and_unknown_roles(client):
+    sign_in(client, ADMIN)
+    assert client.put(f"/admin/users/{ADMIN}", json={"roles": ["Importer"]}, headers=CSRF).status_code == 409
+    assert client.put(f"/admin/users/{ADMIN}", json={"disabled": True}, headers=CSRF).status_code == 409
+    r = client.post("/admin/users", json={"email": "x@example.com", "roles": ["Superuser"]}, headers=CSRF)
+    assert r.status_code == 409 and "unknown roles" in r.json()["error"]["message"]
+    assert client.put("/admin/users/nobody@example.com", json={"roles": []}, headers=CSRF).status_code == 404
+    users = {u["email"]: u for u in client.get("/admin/users").json()}
+    assert users[ADMIN]["config_admin"] is True
+
+
+def test_invited_user_gets_roles_on_first_sign_in_and_disabled_user_is_signed_out(client):
+    sign_in(client, ADMIN)
+    r = client.post(
+        "/admin/users", json={"email": "Senior@Example.com", "roles": ["QA.Senior"]}, headers=CSRF
+    )
+    assert r.status_code == 201 and r.json()["email"] == "senior@example.com"
+
+    senior = TestClient(client.app)
+    sign_in(senior, "senior@example.com")
+    assert senior.get("/auth/me").json()["roles"] == ["QA.Senior"]
+
+    client.put("/admin/users/senior@example.com", json={"disabled": True}, headers=CSRF)
+    assert senior.get("/auth/me").status_code == 401
+    assert sign_in(senior, "senior@example.com").status_code == 403
+
+
+def test_roles_survive_a_restart(client):
+    sign_in(client, ADMIN)
+    client.post("/admin/users", json={"email": "trainer@example.com", "roles": ["Trainer"]}, headers=CSRF)
+
+    import asyncio
+
+    from ghidha_api.accounts import AccountStore
+
+    reloaded = AccountStore(client.app.state.objects, {ADMIN})
+    asyncio.run(reloaded.load())
+    assert reloaded.roles_for("trainer@example.com") == ["Trainer"]
+    assert reloaded.roles_for(ADMIN) == ["Admin"]
+
+
+class FlakyObjects:
+    """Blob store whose next read fails like a cold-start identity error."""
+
+    def __init__(self, inner):
+        self.inner, self.fail_next = inner, False
+
+    async def get(self, container, name):
+        if self.fail_next:
+            self.fail_next = False
+            raise RuntimeError("token not ready")
+        return await self.inner.get(container, name)
+
+    async def put(self, *args):
+        return await self.inner.put(*args)
+
+
+def test_storage_error_at_startup_never_wipes_roles():
+    import asyncio
+
+    from ghidha_adapters.blob_store import InMemoryObjectStore
+    from ghidha_api.accounts import AccountStore
+
+    async def run():
+        objects = FlakyObjects(InMemoryObjectStore())
+        first = AccountStore(objects, {ADMIN})
+        await first.load()
+        await first.invite("trainer@example.com", ["Trainer"], ADMIN)
+
+        cold = AccountStore(objects, {ADMIN})
+        objects.fail_next = True
+        await cold.load()  # read fails: must not look like "no accounts yet"
+        assert cold.roles_for(ADMIN) == ["Admin"]
+        await cold.record_login("new@example.com", "New", "")  # re-reads before writing
+        assert cold.roles_for("trainer@example.com") == ["Trainer"]
+        again = AccountStore(objects, {ADMIN})
+        await again.load()
+        assert again.roles_for("trainer@example.com") == ["Trainer"] and again.get("new@example.com")
+
+    asyncio.run(run())
+
+
+def test_role_changes_reach_other_replicas_and_are_not_overwritten(monkeypatch):
+    import asyncio
+
+    import ghidha_api.accounts as accounts
+    from ghidha_adapters.blob_store import InMemoryObjectStore
+
+    async def run():
+        objects = InMemoryObjectStore()
+        a, b = accounts.AccountStore(objects, {ADMIN}), accounts.AccountStore(objects, {ADMIN})
+        await a.load()
+        await a.invite("officer@example.com", ["QA.Officer"], ADMIN)
+        await b.load()
+        await a.update("officer@example.com", ADMIN, roles=None, disabled=True)
+
+        await b.refresh()  # still fresh: may serve the old copy for up to REFRESH_S
+        assert b.get("officer@example.com").disabled is False
+        monkeypatch.setattr(accounts, "REFRESH_S", 0.0)
+        await b.refresh()
+        assert b.get("officer@example.com").disabled is True
+
+        await b.record_login("other@example.com", "", "")  # B's write keeps A's change
+        assert (await a._read())["officer@example.com"].disabled is True
+
+    asyncio.run(run())
+
+
+def test_dev_sign_in_only_in_local(monkeypatch):
+    from ghidha_api.main import create_app
+
+    with TestClient(create_app()) as c:
+        assert c.post("/auth/dev", json={"email": "dev@example.com"}).status_code == 200
+        assert c.get("/auth/me").json()["method"] == "dev"
+
+    monkeypatch.setenv("GHIDHA_ENV", "dev")
+    monkeypatch.setenv("GHIDHA_SESSION_SECRET", "x" * 40)
+    with TestClient(create_app()) as c:
+        assert c.post("/auth/dev", json={"email": "dev@example.com"}).status_code == 404
+
+
+def test_google_sign_in_outside_local_needs_a_session_secret(monkeypatch):
+    from ghidha_adapters.settings import get_settings
+
+    monkeypatch.setenv("GHIDHA_ENV", "dev")
+    monkeypatch.setenv("GHIDHA_GOOGLE_CLIENT_ID", CLIENT_ID)
+    with pytest.raises(RuntimeError):
+        get_settings()
+
+
+def test_web_ui_served_with_spa_fallback_and_security_headers(monkeypatch, tmp_path):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<!doctype html><div id=root></div>")
+    (tmp_path / "assets" / "app-123.js").write_text("console.log(1)")
+    monkeypatch.setenv("GHIDHA_WEB_DIST_DIR", str(tmp_path))
+    from ghidha_api.main import create_app
+
+    with TestClient(create_app()) as c:
+        assert c.get("/", follow_redirects=False).headers["location"] == "/app/"
+        page = c.get("/app/cases/123")  # client-side route
+        assert page.status_code == 200 and "root" in page.text
+        assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+        assert page.headers["cache-control"] == "no-cache"
+        asset = c.get("/app/assets/app-123.js")
+        assert "immutable" in asset.headers["cache-control"]
+        escaped = c.get("/app/%2e%2e/%2e%2e/%2e%2e/%2e%2e/etc/hostname")
+        assert "root" in escaped.text  # outside the UI folder: index.html, never the file

@@ -17,4 +17,6 @@ evals
 .vscode
 *.tar.gz
 dist
+apps/web/node_modules
+apps/web/dist
 CLAUDE.md

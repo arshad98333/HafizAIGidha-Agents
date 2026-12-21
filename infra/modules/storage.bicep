@@ -28,7 +28,7 @@ resource blob 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
 }
 
 // sources: original legal documents (content-hashed); evidence: uploads; audit: immutable.
-resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = [for c in [ 'sources', 'evidence', 'exports', 'audit' ]: {
+resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = [for c in [ 'sources', 'evidence', 'exports', 'audit', 'config' ]: {
   parent: blob
   name: c
 }]

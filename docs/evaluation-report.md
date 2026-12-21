@@ -1,4 +1,4 @@
-# Evaluation report — HAFIZAL-GHIDHA v2 on the 1,000-question golden set
+# Evaluation report: HAFIZAL-GHIDHA v2 on the 1,000-question golden set
 
 Generated 2026-12-21 23:29 · dataset `rag_golden_dataset_1000.jsonl` · 1000 questions · corpus 110 chunks · dev/test split {'test': 675, 'dev': 325} · fusion weight (vector arm) 0.25 tuned on dev only · runtime 373.5 s · fully offline (no Azure calls).
 
@@ -128,7 +128,7 @@ Context precision is low by construction: the model gets 6 passages and most que
 | rouge_l | 0.965 (0.957–0.972) |
 | contains | 0.925 (0.909–0.941) |
 
-The oracle picks the context line closest to the reference, so it is the best any extractive reader could do with this context — a ceiling, not a model score. Model answer EM/F1/ROUGE-L and LLM-judge faithfulness run with `--live` against the deployed models.
+The oracle picks the context line closest to the reference, so it is the best any extractive reader could do with this context: a ceiling, not a model score. Model answer EM/F1/ROUGE-L and LLM-judge faithfulness run with `--live` against the deployed models.
 
 | Question type | EM | F1 |
 |---|---|---|
@@ -208,10 +208,10 @@ test split: the fusion weight was grid-searched on the 325-question dev split on
 
 Both fixes have regression tests (`tests/scenarios/test_golden_eval.py`).
 
-## 11. Limitations — read before quoting numbers
+## 11. Limitations: read before quoting numbers
 
 - **No LLM in the loop.** Offline runs use scripted fake models, so this measures retrieval,
-  context, citations, guards and orchestration — not the quality of generated answers.
+  context, citations, guards and orchestration, not the quality of generated answers.
   `--live` adds model EM/F1/ROUGE-L and judge faithfulness once Azure OpenAI is deployed.
 - **Latency excludes the model** and Azure network hops; it is the agent's own overhead.
 - **The oracle EM/F1 is a ceiling**, not a system score.

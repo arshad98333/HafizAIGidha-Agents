@@ -32,6 +32,15 @@
     "keylessPolicyEffect": {
       "value": "${GHIDHA_KEYLESS_POLICY_EFFECT=Deny}"
     },
+    "googleClientId": {
+      "value": "${GHIDHA_GOOGLE_CLIENT_ID=}"
+    },
+    "adminEmails": {
+      "value": "${GHIDHA_ADMIN_EMAILS=}"
+    },
+    "sessionSecret": {
+      "value": "${GHIDHA_SESSION_SECRET=}"
+    },
     "deployRedis": {
       "value": "${GHIDHA_DEPLOY_REDIS=false}"
     }

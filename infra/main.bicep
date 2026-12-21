@@ -1,4 +1,4 @@
-// HAFIZAL-GHIDHA v2 — Phase 0/1 infrastructure (dev, staging, prod from one template).
+// HAFIZAL-GHIDHA v2: Phase 0/1 infrastructure (dev, staging, prod from one template).
 // Deployed by `azd up` from GitHub Actions with OIDC. No keys: every service uses Entra ID.
 targetScope = 'subscription'
 
@@ -49,6 +49,20 @@ param monthlyBudget int = 500
 
 @description('Principal ID of the deploying user/CI identity, for data-plane roles in dev.')
 param principalId string = ''
+
+@description('Google OAuth 2.0 web client ID for web UI sign-in. Empty = Google sign-in off.')
+param googleClientId string = ''
+
+@description('Comma-separated emails that are always Admin in the web UI.')
+param adminEmails string = ''
+
+@secure()
+@description('Session cookie key. Set GHIDHA_SESSION_SECRET once to keep sessions across deployments.')
+param sessionSecret string = ''
+
+@secure()
+@description('Fallback session key, new on each deployment (users sign in again).')
+param generatedSessionSecret string = newGuid()
 
 var token = toLower(uniqueString(subscription().id, environmentName, location))
 var tags = { 'azd-env-name': environmentName, app: 'ghidha-v2', stage: stage, 'data-residency': 'uae' }
@@ -125,7 +139,12 @@ module registry 'modules/registry.bicep' = {
 module keyvault 'modules/keyvault.bicep' = {
   scope: rg
   name: 'keyvault'
-  params: { location: location, tags: tags, token: token }
+  params: {
+    location: location
+    tags: tags
+    token: token
+    sessionSecret: empty(sessionSecret) ? '${generatedSessionSecret}${uniqueString(generatedSessionSecret, token)}' : sessionSecret
+  }
 }
 
 module caseStore 'modules/postgres.bicep' = if (deployCaseStore) {
@@ -160,6 +179,7 @@ module api 'modules/containerapps.bicep' = {
     registryServer: registry.outputs.loginServer
     logAnalyticsId: monitoring.outputs.logAnalyticsId
     minReplicas: stage == 'prod' ? 2 : 0
+    secrets: [ { name: 'session-secret', keyVaultUrl: keyvault.outputs.sessionSecretUri, identity: identity.outputs.apiIdentityId } ]
     env: [
       { name: 'GHIDHA_ENV', value: stage }
       { name: 'GHIDHA_USE_FAKES', value: 'false' }
@@ -181,6 +201,9 @@ module api 'modules/containerapps.bicep' = {
       { name: 'GHIDHA_POSTGRES_USER', value: identity.outputs.apiIdentityName }
       { name: 'GHIDHA_ALTERNATE_ENABLED', value: 'false' }
       { name: 'GHIDHA_FIRST_TOKEN_TIMEOUT_S', value: '6' }
+      { name: 'GHIDHA_GOOGLE_CLIENT_ID', value: googleClientId }
+      { name: 'GHIDHA_ADMIN_EMAILS', value: adminEmails }
+      { name: 'GHIDHA_SESSION_SECRET', secretRef: 'session-secret' }
     ]
   }
 }

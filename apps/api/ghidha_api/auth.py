@@ -1,4 +1,10 @@
-"""Entra ID bearer-token validation and app-role permissions (FastAPI dependency)."""
+"""Who is calling and what they may do (FastAPI dependency).
+
+Three ways in, checked in this order:
+  1. the web UI's session cookie (Google sign-in, see accounts.py); roles from the role store
+  2. local development headers when GHIDHA_AUTH_DISABLED (refused in staging/prod)
+  3. an Entra ID bearer token with app roles (service-to-service and API clients)
+"""
 
 from __future__ import annotations
 
@@ -19,6 +25,12 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     "Corpus.Admin": {"corpus:admin"},
     "Platform.Engineer": {"ops:read", "ops:deploy"},
 }
+# Admin: every permission above plus managing who has which role.
+ROLE_PERMISSIONS["Admin"] = set().union(*ROLE_PERMISSIONS.values()) | {"users:admin"}
+
+SESSION_COOKIE = "ghidha_session"
+CSRF_HEADER = "x-ghidha-csrf"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
 @dataclass
@@ -44,7 +56,32 @@ def settings_dep() -> Settings:
     return get_settings()
 
 
-def current_principal(request: Request, settings: Annotated[Settings, Depends(settings_dep)]) -> Principal:
+async def _session_principal(request: Request, token: str, settings: Settings) -> Principal:
+    from .accounts import session_secret, store_of
+
+    try:
+        claims = jwt.decode(token, session_secret(request, settings), algorithms=["HS256"])
+    except jwt.PyJWTError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "session expired") from exc
+    store = store_of(request)
+    await store.refresh()
+    acct = store.get(claims["sub"])
+    if acct is None or acct.disabled:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "account disabled")
+    # Cookies ride along on cross-site requests; a custom header cannot (no CORS here).
+    if request.method not in SAFE_METHODS and request.headers.get(CSRF_HEADER) != "1":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "missing CSRF header")
+    return Principal(
+        subject=acct.email, tenant_id=settings.default_tenant_id, roles=store.roles_for(acct.email)
+    )
+
+
+async def current_principal(
+    request: Request, settings: Annotated[Settings, Depends(settings_dep)]
+) -> Principal:
+    session = request.cookies.get(SESSION_COOKIE)
+    if session and getattr(request.app.state, "accounts", None) is not None:
+        return await _session_principal(request, session, settings)
     if settings.auth_disabled:
         # Local/dev only (refused in staging/prod by get_settings). Headers let tests and
         # local runs act as different users, roles and tenants.

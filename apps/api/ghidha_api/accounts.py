@@ -1,0 +1,427 @@
+"""Web UI sign-in and role-based access control.
+
+    GET  /auth/config          public: which sign-in methods the UI should offer
+    POST /auth/google          exchange a Google ID token for a session cookie
+    POST /auth/dev             local only: sign in as any email (no Google client needed)
+    POST /auth/logout          clear the session
+    GET  /auth/me              the signed-in user, roles and permissions
+    GET  /admin/roles          role catalogue                        (users:admin)
+    GET  /admin/users          everyone who signed in or was invited (users:admin)
+    POST /admin/users          invite an email with roles            (users:admin)
+    PUT  /admin/users/{email}  change roles or disable               (users:admin)
+
+Google proves who the user is; this service decides what they may do. Roles live in the
+role store (a JSON document in Blob Storage, keyless), never in the token, so a change
+applies on the user's next request. Emails in GHIDHA_ADMIN_EMAILS are always Admin and
+cannot be demoted or disabled from the UI, so the service can never lock its owner out.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import secrets
+import time
+from dataclasses import asdict, dataclass, field
+from functools import lru_cache
+from typing import Annotated, Any
+
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from ghidha_adapters.settings import Settings
+from pydantic import BaseModel, Field
+
+from .auth import ROLE_PERMISSIONS, SESSION_COOKIE, Principal, require, settings_dep
+
+log = logging.getLogger("ghidha.accounts")
+
+GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ADMIN_ROLE = "Admin"
+NOT_FOUND = ("KeyError", "ResourceNotFoundError")  # in-memory store, Azure Blob
+REFRESH_S = 30.0  # how stale a replica's copy of the roles may get
+
+
+def normalise_email(email: str) -> str:
+    return email.strip().lower()
+
+
+@dataclass
+class Account:
+    email: str
+    name: str = ""
+    picture: str = ""
+    roles: list[str] = field(default_factory=list)
+    disabled: bool = False
+    created_at: float = field(default_factory=time.time)
+    last_login_at: float | None = None
+    updated_by: str | None = None
+
+
+class AccountRejected(Exception):
+    pass
+
+
+class AccountStore:
+    """Accounts and their roles. One JSON document in the `config` container, re-read before
+    every write and at most REFRESH_S old on reads, so replicas converge.
+    shortcut: two writes in the same instant on two replicas, last one wins; PostgreSQL in Phase 3."""
+
+    CONTAINER = "config"
+    NAME = "rbac/accounts.json"
+
+    def __init__(self, objects: Any, admin_emails: set[str]) -> None:
+        self.objects = objects
+        self.admin_emails = {normalise_email(e) for e in admin_emails if e.strip()}
+        self.accounts: dict[str, Account] = {}
+        self._lock = asyncio.Lock()
+        self.loaded_at: float | None = None
+
+    async def _read(self) -> dict[str, Account]:
+        """The stored accounts; {} only when the file does not exist yet. Other errors raise,
+        so an unreachable store is never mistaken for an empty one (and then overwritten)."""
+        try:
+            raw = json.loads(await self.objects.get(self.CONTAINER, self.NAME))
+        except Exception as exc:
+            if type(exc).__name__ in NOT_FOUND:
+                return {}
+            raise
+        return {a["email"]: Account(**a) for a in raw.get("accounts", [])}
+
+    async def _reload(self) -> None:
+        self.accounts = await self._read()
+        for email in self.admin_emails:
+            self.accounts.setdefault(email, Account(email=email, updated_by="config"))
+        self.loaded_at = time.monotonic()
+
+    async def load(self) -> None:
+        """Startup. Never fails the app: configured admins work even if storage is down."""
+        try:
+            await self._reload()
+        except Exception as exc:
+            log.warning("account_store_unreachable", extra={"reason": type(exc).__name__})
+            self.accounts = {e: Account(email=e, updated_by="config") for e in self.admin_emails}
+
+    async def refresh(self) -> None:
+        """Pick up role changes made on other replicas; keep the current copy on errors."""
+        if self.loaded_at is not None and time.monotonic() - self.loaded_at < REFRESH_S:
+            return
+        try:
+            async with self._lock:
+                await self._reload()
+        except Exception as exc:
+            log.warning("account_store_refresh_failed", extra={"reason": type(exc).__name__})
+
+    async def _save(self) -> None:
+        body = {"version": 1, "accounts": [asdict(a) for a in self.accounts.values()]}
+        await self.objects.put(
+            self.CONTAINER,
+            self.NAME,
+            json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"),
+            "application/json",
+        )
+
+    def is_config_admin(self, email: str) -> bool:
+        return normalise_email(email) in self.admin_emails
+
+    def get(self, email: str) -> Account | None:
+        return self.accounts.get(normalise_email(email))
+
+    def roles_for(self, email: str) -> list[str]:
+        acct = self.get(email)
+        roles = list(acct.roles) if acct else []
+        if self.is_config_admin(email) and ADMIN_ROLE not in roles:
+            roles.insert(0, ADMIN_ROLE)
+        return roles
+
+    def view(self, acct: Account) -> dict[str, Any]:
+        return {
+            **asdict(acct),
+            "roles": self.roles_for(acct.email),
+            "config_admin": self.is_config_admin(acct.email),
+        }
+
+    async def record_login(self, email: str, name: str, picture: str) -> Account:
+        email = normalise_email(email)
+        async with self._lock:
+            await self._reload()
+            acct = self.accounts.get(email) or Account(email=email)
+            if acct.disabled:
+                raise AccountRejected("account disabled")
+            acct.name = name or acct.name
+            acct.picture = picture or acct.picture
+            acct.last_login_at = time.time()
+            self.accounts[email] = acct
+            await self._save()
+            return acct
+
+    async def invite(self, email: str, roles: list[str], by: str) -> Account:
+        email = normalise_email(email)
+        self._check_roles(roles)
+        async with self._lock:
+            await self._reload()
+            if email in self.accounts:
+                raise AccountRejected("account already exists")
+            acct = Account(email=email, roles=sorted(set(roles)), updated_by=by)
+            self.accounts[email] = acct
+            await self._save()
+            return acct
+
+    async def update(self, email: str, by: str, roles: list[str] | None, disabled: bool | None) -> Account:
+        email = normalise_email(email)
+        async with self._lock:
+            await self._reload()
+            acct = self.accounts.get(email)
+            if acct is None:
+                raise KeyError(email)
+            if roles is not None:
+                self._check_roles(roles)
+                if self.is_config_admin(email) and ADMIN_ROLE not in roles:
+                    raise AccountRejected("this admin is set in configuration (GHIDHA_ADMIN_EMAILS)")
+                if (
+                    email == normalise_email(by)
+                    and ADMIN_ROLE in self.roles_for(email)
+                    and ADMIN_ROLE not in roles
+                ):
+                    raise AccountRejected("you cannot remove your own Admin role")
+                acct.roles = sorted(set(roles))
+            if disabled is not None:
+                if disabled and (self.is_config_admin(email) or email == normalise_email(by)):
+                    raise AccountRejected("this account cannot be disabled here")
+                acct.disabled = disabled
+            acct.updated_by = by
+            await self._save()
+            return acct
+
+    @staticmethod
+    def _check_roles(roles: list[str]) -> None:
+        unknown = sorted(set(roles) - set(ROLE_PERMISSIONS))
+        if unknown:
+            raise AccountRejected(f"unknown roles: {', '.join(unknown)}")
+
+
+# --- tokens -------------------------------------------------------------------------------
+
+
+@lru_cache
+def _google_jwks() -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(GOOGLE_CERTS_URL, cache_keys=True)
+
+
+def verify_google_id_token(token: str, client_id: str, jwks: Any = None) -> dict[str, Any]:
+    """Signature (Google's published keys), audience (our client ID), issuer, expiry and a
+    verified email. Raises jwt.PyJWTError on any failure."""
+    key = (jwks or _google_jwks()).get_signing_key_from_jwt(token)
+    claims: dict[str, Any] = jwt.decode(
+        token,
+        key.key,
+        algorithms=["RS256"],
+        audience=client_id,
+        options={"require": ["exp", "iat", "iss", "sub", "aud"]},
+        leeway=30,
+    )
+    if claims.get("iss") not in GOOGLE_ISSUERS:
+        raise jwt.InvalidIssuerError("not a Google token")
+    if not claims.get("email") or claims.get("email_verified") is not True:
+        raise jwt.InvalidTokenError("email not verified")
+    return claims
+
+
+def issue_session(email: str, secret: str, ttl_minutes: int, method: str) -> str:
+    now = int(time.time())
+    claims = {"sub": email, "iat": now, "exp": now + ttl_minutes * 60, "typ": "session", "amr": method}
+    return jwt.encode(claims, secret, algorithm="HS256")
+
+
+def session_secret(request: Request, settings: Settings) -> str:
+    if settings.session_secret:
+        return settings.session_secret
+    secret: str | None = getattr(request.app.state, "dev_session_secret", None)
+    if secret is None:  # local only (get_settings refuses Google sign-in without a secret elsewhere)
+        secret = secrets.token_urlsafe(48)
+        request.app.state.dev_session_secret = secret
+    return secret
+
+
+# --- routes -------------------------------------------------------------------------------
+
+
+class GoogleSignIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=8000)
+
+
+class DevSignIn(BaseModel):
+    email: str = Field(max_length=254)
+    name: str = Field(default="", max_length=120)
+
+
+class Invite(BaseModel):
+    email: str = Field(max_length=254)
+    roles: list[str] = Field(default_factory=list, max_length=10)
+
+
+class AccountUpdate(BaseModel):
+    roles: list[str] | None = Field(default=None, max_length=10)
+    disabled: bool | None = None
+
+
+def store_of(request: Request) -> AccountStore:
+    store: AccountStore = request.app.state.accounts
+    return store
+
+
+def _me(store: AccountStore, acct: Account, method: str, settings: Settings) -> dict[str, Any]:
+    roles = store.roles_for(acct.email)
+    perms = sorted(
+        Principal(subject=acct.email, tenant_id=settings.default_tenant_id, roles=roles).permissions
+    )
+    return {
+        "email": acct.email,
+        "name": acct.name,
+        "picture": acct.picture,
+        "roles": roles,
+        "permissions": perms,
+        "tenant_id": settings.default_tenant_id,
+        "method": method,
+    }
+
+
+def _set_cookie(response: Response, token: str, settings: Settings) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=settings.session_ttl_minutes * 60,
+        httponly=True,
+        secure=settings.env != "local",
+        samesite="lax",
+        path="/",
+    )
+
+
+# Module level on purpose: FastAPI cannot resolve Annotated aliases defined inside a function
+# under `from __future__ import annotations` (lessons log, 2026-12-21).
+SettingsDep = Annotated[Settings, Depends(settings_dep)]
+Admin = Annotated[Principal, Depends(require("users:admin"))]
+
+
+def build_router() -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/auth/config")
+    async def auth_config(settings: SettingsDep) -> dict[str, Any]:
+        return {
+            "google_client_id": settings.google_client_id or None,
+            "dev_sign_in": settings.env == "local",
+        }
+
+    async def _sign_in(
+        request: Request,
+        response: Response,
+        settings: Settings,
+        email: str,
+        name: str,
+        picture: str,
+        method: str,
+    ) -> dict[str, Any]:
+        store = store_of(request)
+        try:
+            acct = await store.record_login(email, name, picture)
+        except AccountRejected as exc:
+            raise HTTPException(403, str(exc)) from exc
+        token = issue_session(
+            acct.email, session_secret(request, settings), settings.session_ttl_minutes, method
+        )
+        _set_cookie(response, token, settings)
+        log.info("sign_in", extra={"method": method, "roles": ",".join(store.roles_for(acct.email))})
+        return _me(store, acct, method, settings)
+
+    @router.post("/auth/google")
+    async def google_sign_in(
+        body: GoogleSignIn, request: Request, response: Response, settings: SettingsDep
+    ) -> dict[str, Any]:
+        if not settings.google_client_id:
+            raise HTTPException(404, "Google sign-in is not configured")
+        jwks = getattr(request.app.state, "google_jwks", None)
+        try:
+            claims = await asyncio.to_thread(
+                verify_google_id_token, body.credential, settings.google_client_id, jwks
+            )
+        except jwt.PyJWTError as exc:
+            raise HTTPException(401, "Google sign-in could not be verified") from exc
+        return await _sign_in(
+            request,
+            response,
+            settings,
+            str(claims["email"]),
+            str(claims.get("name", "")),
+            str(claims.get("picture", "")),
+            "google",
+        )
+
+    @router.post("/auth/dev")
+    async def dev_sign_in(
+        body: DevSignIn, request: Request, response: Response, settings: SettingsDep
+    ) -> dict[str, Any]:
+        if settings.env != "local":
+            raise HTTPException(404, "not found")
+        if not EMAIL_RE.match(body.email.strip()):
+            raise HTTPException(422, "enter a valid email address")
+        return await _sign_in(request, response, settings, body.email, body.name, "", "dev")
+
+    @router.post("/auth/logout", status_code=204)
+    async def logout(response: Response, settings: SettingsDep) -> None:
+        response.delete_cookie(
+            SESSION_COOKIE, path="/", secure=settings.env != "local", httponly=True, samesite="lax"
+        )
+
+    @router.get("/auth/me")
+    async def me(request: Request, settings: SettingsDep) -> dict[str, Any]:
+        token = request.cookies.get(SESSION_COOKIE)
+        if not token:
+            raise HTTPException(401, "not signed in")
+        try:
+            claims = jwt.decode(token, session_secret(request, settings), algorithms=["HS256"])
+        except jwt.PyJWTError as exc:
+            raise HTTPException(401, "session expired") from exc
+        store = store_of(request)
+        await store.refresh()
+        acct = store.get(claims["sub"])
+        if acct is None or acct.disabled:
+            raise HTTPException(401, "account disabled")
+        return _me(store, acct, str(claims.get("amr", "")), settings)
+
+    @router.get("/admin/roles")
+    async def roles(_: Admin) -> list[dict[str, Any]]:
+        return [{"id": r, "permissions": sorted(p)} for r, p in ROLE_PERMISSIONS.items()]
+
+    @router.get("/admin/users")
+    async def users(request: Request, _: Admin) -> list[dict[str, Any]]:
+        store = store_of(request)
+        return [store.view(a) for a in sorted(store.accounts.values(), key=lambda a: a.email)]
+
+    @router.post("/admin/users", status_code=201)
+    async def invite(body: Invite, request: Request, admin: Admin) -> dict[str, Any]:
+        if not EMAIL_RE.match(body.email.strip()):
+            raise HTTPException(422, "enter a valid email address")
+        store = store_of(request)
+        try:
+            acct = await store.invite(body.email, body.roles, admin.subject)
+        except AccountRejected as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return store.view(acct)
+
+    @router.put("/admin/users/{email}")
+    async def update(email: str, body: AccountUpdate, request: Request, admin: Admin) -> dict[str, Any]:
+        store = store_of(request)
+        try:
+            acct = await store.update(email, admin.subject, body.roles, body.disabled)
+        except KeyError as exc:
+            raise HTTPException(404, "account not found") from exc
+        except AccountRejected as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return store.view(acct)
+
+    return router
