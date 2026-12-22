@@ -105,4 +105,5 @@ def test_each_deploy_serves_its_own_revision():
     # the placeholder image, so deployed code never received a request.
     bicep = _infra("modules/containerapps.bicep")
     assert "activeRevisionsMode: 'Single'" in bicep
+    assert "maxInactiveRevisions: 0" in bicep  # no old versions kept around
     assert "type: 'Startup'" in bicep  # slow start is not killed by the liveness probe

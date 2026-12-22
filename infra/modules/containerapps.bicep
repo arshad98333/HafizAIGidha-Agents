@@ -64,6 +64,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       // Single: a new revision takes all traffic once its probes pass, and the old one retires.
       // (Multiple with no traffic block pinned traffic to the first, placeholder revision.)
       activeRevisionsMode: 'Single'
+      maxInactiveRevisions: 0 // one version only: replaced revisions are deleted, not kept as history
       ingress: {
         external: true
         targetPort: 8000
