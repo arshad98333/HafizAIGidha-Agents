@@ -134,9 +134,10 @@ bearer tokens with app roles ([ADR 0004](docs/adr/0004-identity-entra.md)).
 | Corpus.Admin | manage the legal corpus |
 | Platform.Engineer | metrics, traces, deployments |
 
-To turn sign-in on, run `infra/scripts/setup-entra-signin.ps1` once: it registers the web UI in
-your tenant and writes `GHIDHA_ENTRA_SPA_CLIENT_ID` and `GHIDHA_ENTRA_AUTHORITY` to the azd
-environment and `.env`. Adding Google: [docs/runbooks/entra-sign-in.md](docs/runbooks/entra-sign-in.md).
+`azd up` creates the web UI's sign-in registration itself (`infra/modules/signin-app.bicep`, Microsoft
+Graph Bicep extension): a single-tenant SPA with no secret, the deployed app's redirect page,
+localhost pages outside prod, and consent for `openid profile email` only. Adding Google (an
+External ID tenant): [docs/runbooks/entra-sign-in.md](docs/runbooks/entra-sign-in.md).
 
 ## Deploy to Azure
 
@@ -152,8 +153,7 @@ azd env new ghidha-dev
 azd env set AZURE_LOCATION uaenorth
 azd env set GHIDHA_OWNER_EMAIL you@example.com
 azd env set GHIDHA_ADMIN_EMAILS you@example.com
-pwsh infra/scripts/setup-entra-signin.ps1               # registers the web UI in Entra ID
-azd up                                                  # provision + build + deploy (UI included)
+azd up                                                  # provision + sign-in app + build + deploy
 GHIDHA_USE_FAKES=false uv run python -m ghidha_adapters.ingest           # index the corpus
 GHIDHA_USE_FAKES=false uv run python -m evals.runners.retrieval_eval --backend azure --gate plan
 GHIDHA_USE_FAKES=false uv run python -m ghidha_adapters.ingest --move-alias  # after the eval passes

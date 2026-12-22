@@ -52,3 +52,40 @@ def test_alert_queries_use_the_app_insights_schema_they_are_scoped_to():
     for q in queries:
         assert q.startswith("traces | where message ==") and "AppTraces" not in q and "Properties." not in q
     assert "scopes: [ appInsights.id ]" in bicep
+
+
+# ------------------------------------------------------------------ web UI sign-in registration
+
+
+def _infra(rel: str) -> str:
+    return (ROOT / "infra" / rel).read_text()
+
+
+def test_signin_app_is_a_secretless_single_tenant_spa():
+    bicep = _infra("modules/signin-app.bicep")
+    assert "signInAudience: 'AzureADMyOrg'" in bicep  # the API pins this tenant's issuer
+    assert "spa: { redirectUris:" in bicep  # PKCE code flow, no implicit grant
+    assert not re.search(r"passwordCredentials|keyCredentials|addPassword|implicitGrant", bicep)
+    assert "scope: 'openid profile email'" in bicep  # consent covers sign-in scopes only
+    assert "uniqueName:" in bicep  # idempotent across azd up runs
+
+
+def test_localhost_sign_in_pages_are_never_registered_in_prod():
+    assert "allowLocalhost ? localRedirects : []" in _infra("modules/signin-app.bicep")
+    assert "allowLocalhostSignIn: stage != 'prod'" in _infra("main.bicep")
+
+
+def test_signin_outputs_do_not_feed_back_into_parameters():
+    # azd writes outputs to the environment; an output named like the entraSpaClientId input
+    # would turn the next deploy into "use existing app" and stop managing the registration.
+    params = _infra("main.parameters.json")
+    outputs = re.findall(r"^output (\w+) ", _infra("main.bicep"), re.M)
+    assert "GHIDHA_SIGNIN_CLIENT_ID" in outputs
+    for name in ("GHIDHA_SIGNIN_CLIENT_ID", "GHIDHA_SIGNIN_AUTHORITY"):
+        assert "${" + name not in params, name
+    assert "output GHIDHA_ENTRA_SPA_CLIENT_ID" not in _infra("main.bicep")
+
+
+def test_graph_extension_is_pinned():
+    config = _infra("bicepconfig.json")
+    assert "br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0" in config

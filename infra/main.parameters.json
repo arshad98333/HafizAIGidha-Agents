@@ -32,6 +32,9 @@
     "keylessPolicyEffect": {
       "value": "${GHIDHA_KEYLESS_POLICY_EFFECT=Deny}"
     },
+    "createSignInApp": {
+      "value": "${GHIDHA_CREATE_SIGNIN_APP=true}"
+    },
     "entraSpaClientId": {
       "value": "${GHIDHA_ENTRA_SPA_CLIENT_ID=}"
     },

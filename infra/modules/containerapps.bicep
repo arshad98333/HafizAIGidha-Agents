@@ -8,6 +8,13 @@ param registryServer string
 param logAnalyticsId string
 param minReplicas int
 param env array
+@description('Create the web UI sign-in app registration (signin-app.bicep). Off when an existing one is supplied.')
+param createSignInApp bool
+@description('Register the localhost sign-in pages too (dev and staging only).')
+param allowLocalhostSignIn bool
+@description('Existing SPA registration and authority, used when createSignInApp is false (e.g. External ID).')
+param entraSpaClientId string
+param entraAuthority string
 
 resource cae 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: 'cae-${token}'
@@ -30,8 +37,24 @@ resource caeDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-previe
   }
 }
 
+var apiName = 'ca-api-${token}'
+
+// The app's public URL is known from the environment's domain before the app exists, so the
+// sign-in registration (which needs the URL) can feed its client ID into the app's settings.
+module signIn 'signin-app.bicep' = if (createSignInApp) {
+  name: 'signin-app'
+  params: {
+    token: token
+    appUrl: 'https://${apiName}.${cae.properties.defaultDomain}'
+    allowLocalhost: allowLocalhostSignIn
+  }
+}
+
+var signInClientId = createSignInApp ? signIn!.outputs.clientId : entraSpaClientId
+var signInAuthority = createSignInApp ? signIn!.outputs.authority : entraAuthority
+
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
-  name: 'ca-api-${token}'
+  name: apiName
   location: location
   tags: union(tags, { 'azd-service-name': 'api' })
   identity: { type: 'UserAssigned', userAssignedIdentities: { '${identityId}': {} } }
@@ -52,7 +75,10 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         name: 'api'
         image: image
         resources: { cpu: json('1.0'), memory: '2Gi' }
-        env: env
+        env: concat(env, [
+          { name: 'GHIDHA_ENTRA_SPA_CLIENT_ID', value: signInClientId }
+          { name: 'GHIDHA_ENTRA_AUTHORITY', value: signInAuthority }
+        ])
         probes: [
           { type: 'Liveness', httpGet: { path: '/health', port: 8000 }, periodSeconds: 10 }
           { type: 'Readiness', httpGet: { path: '/ready', port: 8000 }, periodSeconds: 5 }
@@ -70,3 +96,5 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
 output url string = 'https://${api.properties.configuration.ingress.fqdn}'
 output environmentId string = cae.id
 output clientId string = identityClientId
+output signInClientId string = signInClientId
+output signInAuthority string = signInAuthority

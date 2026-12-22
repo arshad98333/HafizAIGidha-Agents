@@ -1,13 +1,15 @@
 <#
 .SYNOPSIS
-  Register the web UI in Microsoft Entra ID and point the app at it (run once per tenant).
+  Register the web UI in an Entra External ID tenant (Google sign-in) and point the app at it.
+
+  Not needed for work accounts in the subscription's own tenant: `azd up` creates that
+  registration itself (infra/modules/signin-app.bicep).
 
 .DESCRIPTION
   Creates a single-page-application (SPA) registration with the sign-in redirect pages for local
   development and the deployed Container App, asks for the openid, profile and email permissions
   and the email claim, then stores the client ID and authority in the azd environment and .env.
 
-  Workforce tenant (work accounts):        .\infra\scripts\setup-entra-signin.ps1
   External ID tenant (adds Google sign-in): .\infra\scripts\setup-entra-signin.ps1 -TenantId <id> -CiamSubdomain <sub>
   Google itself is then added in the Entra admin center (docs/runbooks/entra-sign-in.md).
 

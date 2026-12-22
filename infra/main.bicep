@@ -50,7 +50,10 @@ param monthlyBudget int = 500
 @description('Principal ID of the deploying user/CI identity, for data-plane roles in dev.')
 param principalId string = ''
 
-@description('Entra ID app registration (SPA) of the web UI. Empty = sign-in off. infra/scripts/setup-entra-signin.ps1 creates it.')
+@description('Create the web UI sign-in app registration in this tenant with the Graph Bicep extension (signin-app.bicep).')
+param createSignInApp bool = true
+
+@description('Existing SPA registration of the web UI. When set, it is used instead of creating one (e.g. an External ID tenant for Google; infra/scripts/setup-entra-signin.ps1).')
 param entraSpaClientId string = ''
 
 @description('Single-tenant v2.0 authority: https://login.microsoftonline.com/<tenant-id>/v2.0, or https://<sub>.ciamlogin.com/<tenant-id>/v2.0 for External ID (Google federation).')
@@ -169,6 +172,10 @@ module api 'modules/containerapps.bicep' = {
     registryServer: registry.outputs.loginServer
     logAnalyticsId: monitoring.outputs.logAnalyticsId
     minReplicas: stage == 'prod' ? 2 : 0
+    createSignInApp: createSignInApp && empty(entraSpaClientId)
+    allowLocalhostSignIn: stage != 'prod'
+    entraSpaClientId: entraSpaClientId
+    entraAuthority: entraAuthority
     env: [
       { name: 'GHIDHA_ENV', value: stage }
       { name: 'GHIDHA_USE_FAKES', value: 'false' }
@@ -190,8 +197,6 @@ module api 'modules/containerapps.bicep' = {
       { name: 'GHIDHA_POSTGRES_USER', value: identity.outputs.apiIdentityName }
       { name: 'GHIDHA_ALTERNATE_ENABLED', value: 'false' }
       { name: 'GHIDHA_FIRST_TOKEN_TIMEOUT_S', value: '6' }
-      { name: 'GHIDHA_ENTRA_SPA_CLIENT_ID', value: entraSpaClientId }
-      { name: 'GHIDHA_ENTRA_AUTHORITY', value: entraAuthority }
       { name: 'GHIDHA_ADMIN_EMAILS', value: adminEmails }
     ]
   }
@@ -235,6 +240,8 @@ output AZURE_LOCATION string = location
 output AZURE_RESOURCE_GROUP string = rg.name
 output AZURE_CONTAINER_REGISTRY_ENDPOINT string = registry.outputs.loginServer
 output GHIDHA_API_URL string = api.outputs.url
+output GHIDHA_SIGNIN_CLIENT_ID string = api.outputs.signInClientId
+output GHIDHA_SIGNIN_AUTHORITY string = api.outputs.signInAuthority
 output GHIDHA_APIM_GATEWAY_URL string = gateway.outputs.openAiGatewayUrl
 output GHIDHA_SEARCH_ENDPOINT string = search.outputs.endpoint
 output GHIDHA_CONTENT_SAFETY_ENDPOINT string = ai.outputs.primaryEndpoint

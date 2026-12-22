@@ -18,6 +18,13 @@ federation, so the app sees one issuer whichever account people use. The API:
 - issues its own session cookie and keeps roles in its role store (unchanged from ADR 0010:
   admins grant roles in the UI; `GHIDHA_ADMIN_EMAILS` are always Admin).
 
+The registration is infrastructure as code: `infra/modules/signin-app.bicep` (Microsoft Graph Bicep
+extension, pinned in `infra/bicepconfig.json`) creates it during `azd up`, with the app URL taken
+from the Container Apps environment's domain so no second deploy is needed. It has no client
+secret or certificate (PKCE), is single tenant, registers localhost pages only outside prod, and
+grants tenant-wide consent for `openid profile email` only. A registration in another tenant
+(External ID for Google) is supplied with `GHIDHA_ENTRA_SPA_CLIENT_ID` instead.
+
 Entra bearer tokens with app roles keep working for API clients (ADR 0004).
 
 **Consequences.** One identity provider for people and services. Google needs an external tenant
