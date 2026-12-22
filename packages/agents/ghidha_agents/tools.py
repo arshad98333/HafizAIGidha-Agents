@@ -85,6 +85,7 @@ class ToolCall:
     ok: bool
     ms: float
     error: str | None = None
+    args: dict[str, Any] = field(default_factory=dict)  # model-chosen arguments (no injected scope)
 
 
 # Which agent may call which tool (least privilege).
@@ -269,9 +270,11 @@ class ToolRegistry:
             except (ToolDenied, ToolFailed) as exc:
                 set_attrs(sp, **{"ghidha.ok": False, "error.type": type(exc).__name__})
                 self.calls.append(
-                    ToolCall(agent, name, False, (time.perf_counter() - start) * 1000, str(exc))
+                    ToolCall(agent, name, False, (time.perf_counter() - start) * 1000, str(exc), dict(args))
                 )
                 raise
             set_attrs(sp, **{"ghidha.ok": True})
-            self.calls.append(ToolCall(agent, name, True, (time.perf_counter() - start) * 1000))
+            self.calls.append(
+                ToolCall(agent, name, True, (time.perf_counter() - start) * 1000, None, dict(args))
+            )
             return result

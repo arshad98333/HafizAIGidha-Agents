@@ -1,7 +1,7 @@
 """Who is calling and what they may do (FastAPI dependency).
 
 Three ways in, checked in this order:
-  1. the web UI's session cookie (Google sign-in, see accounts.py); roles from the role store
+  1. the web UI's session cookie (Entra ID sign-in, see accounts.py); roles from the role store
   2. local development headers when GHIDHA_AUTH_DISABLED (refused in staging/prod)
   3. an Entra ID bearer token with app roles (service-to-service and API clients)
 """

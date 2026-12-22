@@ -32,8 +32,11 @@
     "keylessPolicyEffect": {
       "value": "${GHIDHA_KEYLESS_POLICY_EFFECT=Deny}"
     },
-    "googleClientId": {
-      "value": "${GHIDHA_GOOGLE_CLIENT_ID=}"
+    "entraSpaClientId": {
+      "value": "${GHIDHA_ENTRA_SPA_CLIENT_ID=}"
+    },
+    "entraAuthority": {
+      "value": "${GHIDHA_ENTRA_AUTHORITY=}"
     },
     "adminEmails": {
       "value": "${GHIDHA_ADMIN_EMAILS=}"

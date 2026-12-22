@@ -28,8 +28,8 @@ unless marked otherwise. The qualifiers in *italics* belong next to the number w
 - Made the platform **fully keyless on 10 Azure services** (Managed Identity / Entra ID, no
   keys or connection strings). Enforced it with Azure Policy deny rules and GitHub OIDC CI.
   Infrastructure is **15 Bicep modules / 66 ARM resources**, provisioned with `azd`.
-- Shipped with **290 automated tests at 94% line coverage**, **35/35 agent-trajectory checks**,
-  regression baselines and significance-gated evals. The project has 10 ADRs and runbooks for
+- Shipped with **333 automated tests at 94.7% line coverage**, **35/35 agent-trajectory checks**,
+  regression baselines and significance-gated evals. The project has 11 ADRs and runbooks for
   every alert.
 
 ## The numbers, and how they were calculated
@@ -97,11 +97,11 @@ Reranking adds **+1.3 MRR points over hybrid (p < 0.001)**. Hybrid beats vector-
 | Item | Count |
 |---|---|
 | Source code | ~7.1k lines of Python across 5 packages + API |
-| Tests | 290 (3.0k lines), 94% line coverage, ruff + mypy clean |
+| Tests | 333 (unit, API, metrics and browser), 94.7% line coverage, ruff + mypy clean |
 | Evaluation tooling | 1.3k lines: golden, retrieval, answer, red-team, trajectory, judge calibration (Cohen's κ), regression compare |
 | Infrastructure | 15 Bicep modules, 66 ARM resources, 4 KQL alerts with runbooks, budget alerts |
 | Keyless services | Azure OpenAI, Content Safety, AI Search, Blob Storage, Managed Redis, PostgreSQL, Key Vault, App Insights, ACR, APIM → OpenAI |
-| Architecture decisions | 10 ADRs |
+| Architecture decisions | 11 ADRs |
 | Estimated dev cost | ≈ $315–345/month plus tokens (UAE North, Azure retail prices) |
 
 ## Say it carefully

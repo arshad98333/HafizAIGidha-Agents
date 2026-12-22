@@ -1,4 +1,4 @@
-"""Web UI sign-in (Google ID tokens), session cookie, CSRF and role-based access control."""
+"""Web UI sign-in (Microsoft Entra ID tokens), session cookie, CSRF and role-based access control."""
 
 import time
 from types import SimpleNamespace
@@ -8,7 +8,10 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-CLIENT_ID = "test-client.apps.googleusercontent.com"
+CLIENT_ID = "11111111-2222-3333-4444-555555555555"
+TENANT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+AUTHORITY = f"https://arshadify.ciamlogin.com/{TENANT}/v2.0"
+ISSUER = f"https://{TENANT}.ciamlogin.com/{TENANT}/v2.0"
 ADMIN = "arshad@arshadify.online"
 CSRF = {"x-ghidha-csrf": "1"}
 
@@ -16,75 +19,106 @@ _KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
 class FakeJwks:
-    """Stands in for Google's published signing keys."""
+    """Stands in for the tenant's published signing keys."""
 
     def get_signing_key_from_jwt(self, token):
         return SimpleNamespace(key=_KEY.public_key())
 
 
-def google_token(
-    email, *, aud=CLIENT_ID, iss="https://accounts.google.com", verified=True, key=_KEY, name="A User"
-):
-    now = int(time.time())
+def entra_token(email, *, aud=CLIENT_ID, iss=ISSUER, key=_KEY, name="A User", age=0, claim="email"):
+    now = int(time.time()) - age
     claims = {
         "iss": iss,
         "aud": aud,
-        "sub": f"g-{email}",
-        "email": email,
-        "email_verified": verified,
+        "sub": f"s-{email}",
+        "oid": f"o-{email}",
+        "tid": TENANT,
         "name": name,
-        "picture": "https://lh3.googleusercontent.com/a/x",
         "iat": now,
-        "exp": now + 600,
+        "nbf": now,
+        "exp": now + 3600,
     }
+    if email:
+        claims[claim] = email
     return jwt.encode(claims, key, algorithm="RS256")
 
 
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("GHIDHA_AUTH_DISABLED", "false")
-    monkeypatch.setenv("GHIDHA_GOOGLE_CLIENT_ID", CLIENT_ID)
+    monkeypatch.setenv("GHIDHA_ENTRA_SPA_CLIENT_ID", CLIENT_ID)
+    monkeypatch.setenv("GHIDHA_ENTRA_AUTHORITY", AUTHORITY)
     monkeypatch.setenv("GHIDHA_ADMIN_EMAILS", ADMIN)
+    from ghidha_api.accounts import OidcProvider
     from ghidha_api.main import create_app
 
     with TestClient(create_app()) as c:
-        c.app.state.google_jwks = FakeJwks()
+        c.app.state.entra_oidc = OidcProvider(issuer=ISSUER, jwks=FakeJwks())
         yield c
 
 
 def sign_in(c, email, **kw):
-    return c.post("/auth/google", json={"credential": google_token(email, **kw)})
+    return c.post("/auth/entra", json={"id_token": entra_token(email, **kw)})
 
 
-def test_auth_config_is_public_and_names_the_client(client):
+def test_auth_config_is_public_and_names_the_entra_app(client):
     cfg = client.get("/auth/config").json()
-    assert cfg == {"google_client_id": CLIENT_ID, "dev_sign_in": True}
+    assert cfg == {"entra": {"client_id": CLIENT_ID, "authority": AUTHORITY}, "dev_sign_in": True}
 
 
-def test_configured_admin_signs_in_with_google_and_gets_every_permission(client):
+def test_sign_in_is_off_without_an_entra_app(monkeypatch):
+    monkeypatch.setenv("GHIDHA_ENTRA_SPA_CLIENT_ID", "")
+    from ghidha_api.main import create_app
+
+    with TestClient(create_app()) as c:
+        assert c.get("/auth/config").json()["entra"] is None
+        assert c.post("/auth/entra", json={"id_token": entra_token(ADMIN)}).status_code == 404
+
+
+def test_configured_admin_signs_in_with_entra_and_gets_every_permission(client):
     r = sign_in(client, "Arshad@Arshadify.online", name="Arshad")
     assert r.status_code == 200
     me = client.get("/auth/me").json()
-    assert me["email"] == ADMIN and me["name"] == "Arshad" and me["method"] == "google"
+    assert me["email"] == ADMIN and me["name"] == "Arshad" and me["method"] == "entra"
     assert me["roles"] == ["Admin"]
     assert {"users:admin", "ask", "case:signoff", "ops:read", "simulate"} <= set(me["permissions"])
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie
 
 
+def test_workforce_tokens_use_preferred_username(client):
+    assert sign_in(client, "officer@arshadify.online", claim="preferred_username").status_code == 200
+    assert client.get("/auth/me").json()["email"] == "officer@arshadify.online"
+
+
 @pytest.mark.parametrize(
     "kw",
     [
-        {"aud": "someone-elses-client"},
-        {"iss": "https://evil.example.com"},
-        {"verified": False},
+        {"aud": "someone-elses-app"},
+        {"iss": "https://login.microsoftonline.com/another-tenant/v2.0"},
         {"key": rsa.generate_private_key(public_exponent=65537, key_size=2048)},
+        {"age": 3600 - 60},  # still unexpired, but issued long ago: a replayed token
+        {"age": 7200},  # expired
     ],
-    ids=["wrong-audience", "wrong-issuer", "unverified-email", "wrong-signature"],
+    ids=["wrong-audience", "other-tenant", "wrong-signature", "stale", "expired"],
 )
-def test_bad_google_tokens_are_refused(client, kw):
+def test_bad_entra_tokens_are_refused(client, kw):
     assert sign_in(client, ADMIN, **kw).status_code == 401
     assert client.get("/auth/me").status_code == 401
+
+
+def test_token_without_an_email_is_refused(client):
+    assert sign_in(client, "").status_code == 401
+    assert sign_in(client, "not-an-email", claim="preferred_username").status_code == 401
+
+
+def test_security_headers_allow_only_the_entra_origin(client, monkeypatch, tmp_path):
+    from ghidha_api.main import web_headers
+
+    csp = web_headers(AUTHORITY)["Content-Security-Policy"]
+    assert "connect-src 'self' https://arshadify.ciamlogin.com" in csp
+    assert "google" not in csp and "frame-ancestors 'none'" in csp
+    assert "connect-src 'self';" in web_headers("")["Content-Security-Policy"]
 
 
 def test_new_user_has_no_access_until_an_admin_grants_a_role(client):

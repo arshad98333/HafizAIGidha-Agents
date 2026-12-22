@@ -50,8 +50,11 @@ param monthlyBudget int = 500
 @description('Principal ID of the deploying user/CI identity, for data-plane roles in dev.')
 param principalId string = ''
 
-@description('Google OAuth 2.0 web client ID for web UI sign-in. Empty = Google sign-in off.')
-param googleClientId string = ''
+@description('Entra ID app registration (SPA) of the web UI. Empty = sign-in off. infra/scripts/setup-entra-signin.ps1 creates it.')
+param entraSpaClientId string = ''
+
+@description('Single-tenant v2.0 authority: https://login.microsoftonline.com/<tenant-id>/v2.0, or https://<sub>.ciamlogin.com/<tenant-id>/v2.0 for External ID (Google federation).')
+param entraAuthority string = ''
 
 @description('Comma-separated emails that are always Admin in the web UI.')
 param adminEmails string = ''
@@ -187,7 +190,8 @@ module api 'modules/containerapps.bicep' = {
       { name: 'GHIDHA_POSTGRES_USER', value: identity.outputs.apiIdentityName }
       { name: 'GHIDHA_ALTERNATE_ENABLED', value: 'false' }
       { name: 'GHIDHA_FIRST_TOKEN_TIMEOUT_S', value: '6' }
-      { name: 'GHIDHA_GOOGLE_CLIENT_ID', value: googleClientId }
+      { name: 'GHIDHA_ENTRA_SPA_CLIENT_ID', value: entraSpaClientId }
+      { name: 'GHIDHA_ENTRA_AUTHORITY', value: entraAuthority }
       { name: 'GHIDHA_ADMIN_EMAILS', value: adminEmails }
     ]
   }

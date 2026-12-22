@@ -1,6 +1,6 @@
 # ADR 0010 · Web UI sign-in with Google, roles in the service
 
-Status: accepted · 2026-12-22 · amends ADR 0004 for people using the web UI
+Status: superseded by [ADR 0011](0011-web-ui-entra-id-sign-in.md) · 2026-12-22
 
 **Context.** The web UI needs sign-in now, before the Entra app registration and External ID
 decision in ADR 0004 are settled. Importers and trainers often have Google accounts, not a

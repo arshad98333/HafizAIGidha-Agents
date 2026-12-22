@@ -81,6 +81,7 @@ class Metrics:
 
     counters: dict[str, float] = field(default_factory=lambda: defaultdict(float))
     ttft_ms: list[float] = field(default_factory=list)
+    samples: dict[str, list[float]] = field(default_factory=lambda: defaultdict(list))
 
     def inc(self, name: str, value: float = 1.0, **labels: str) -> None:
         key = name + ("{" + ",".join(f'{k}="{v}"' for k, v in sorted(labels.items())) + "}" if labels else "")
@@ -90,6 +91,12 @@ class Metrics:
         if ms is not None:
             self.ttft_ms.append(ms)
             del self.ttft_ms[:-5000]
+
+    def observe(self, name: str, value: float | None) -> None:
+        """Keep the last 5000 values of a latency series; /metrics shows its p95."""
+        if value is not None:
+            self.samples[name].append(value)
+            del self.samples[name][:-5000]
 
     def p95_ttft(self) -> float | None:
         if not self.ttft_ms:
@@ -102,6 +109,10 @@ class Metrics:
         p95 = self.p95_ttft()
         if p95 is not None:
             lines.append(f"ghidha_ask_ttft_ms_p95 {p95}")
+        for name, values in sorted(self.samples.items()):
+            if values:
+                s = sorted(values)
+                lines.append(f"ghidha_{name} {s[min(len(s) - 1, int(0.95 * len(s)))]}")
         for k, v in (extra or {}).items():
             lines.append(f"ghidha_{k} {v}")
         return "\n".join(lines) + "\n"

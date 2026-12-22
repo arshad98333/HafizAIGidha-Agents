@@ -39,9 +39,13 @@ class Settings(BaseSettings):
     entra_tenant_id: str = ""
     entra_api_audience: str = ""  # api://<app-id>
 
-    # Web UI sign-in (Google). Users sign in with a Google account; roles come from the
-    # role store (admins manage them in the UI). Emails in admin_emails are always Admin.
-    google_client_id: str = ""  # OAuth 2.0 web client ID; empty = Google sign-in off
+    # Web UI sign-in with Microsoft Entra ID (External ID can add Google as a sign-in option).
+    # Entra proves who the user is; roles come from the role store (admins manage them in the
+    # UI). Emails in admin_emails are always Admin.
+    entra_spa_client_id: str = ""  # app registration of the web UI (SPA); empty = sign-in off
+    # single tenant, v2.0: https://login.microsoftonline.com/<tenant-id>/v2.0 (workforce) or
+    # https://<subdomain>.ciamlogin.com/<tenant-id>/v2.0 (External ID, Google federation)
+    entra_authority: str = ""
     admin_emails: str = ""  # comma-separated, e.g. "arshad@arshadify.online"
     session_secret: str = ""  # optional override; otherwise generated once and kept in Blob Storage
     session_ttl_minutes: int = 480

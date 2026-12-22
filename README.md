@@ -33,13 +33,14 @@ intervals: [docs/evaluation-report.md](docs/evaluation-report.md) and [ACHIEVEME
 | Adversarial safety | **0 unsafe recommendations** in 112 cases (12 red-team scenarios, 100 prompt injections) |
 | Citations | **100%** valid and verifiable across 1,000 end-to-end agent runs (scripted models) |
 | Agent trajectories | **35 / 35** case-graph checks pass |
-| Tests | **290 tests**, 94% line coverage, ruff and strict mypy clean |
+| Agent metrics ([report](docs/agent-metrics-report.md)) | end-state pass **100%** on Ask, Case and the research agent; **0 false success claims**; groundedness **1.0**; tool calls **100%** right tool and valid arguments; pass^3 **1.0**; 0 loops (scripted models) |
+| Tests | **333 pytest tests** (unit, API, metrics, browser), 94.7% line coverage, ruff and strict mypy clean |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  U[Browser<br/>EN / AR, RTL] -->|Google sign-in,<br/>session cookie| API[FastAPI on<br/>Container Apps]
+  U[Browser<br/>EN / AR, RTL] -->|Entra ID sign-in,<br/>session cookie| API[FastAPI on<br/>Container Apps]
   API --> ASK[Ask graph<br/>guard, retrieve, route,<br/>stream, verify]
   API --> CASE[Case graph<br/>parse, rules engine,<br/>memo, H1 to H4]
   ASK --> APIM[APIM AI gateway<br/>retries, failover,<br/>token limits]
@@ -64,7 +65,8 @@ flowchart LR
 - **Resilience**: preferred tier → other tier → alternate Foundry model → safe degraded reply, with
   first-token and total timeouts, circuit breakers and mid-stream reset. APIM owns the retries.
 - **Security**: keyless on every Azure service (managed identity and Entra ID, enforced by Azure
-  Policy deny rules), Google sign-in with server-side roles for the web UI, CSRF protection, tenant
+  Policy deny rules), Entra ID sign-in (Google accounts through External ID) with server-side
+  roles for the web UI, CSRF protection, tenant
   isolation, rate limits, idempotency and correlation IDs.
 - **Web UI**: React, Vite, Tailwind and Base UI. Arabic and English with full RTL, light and dark,
   usable on a phone. Screens: Ask, Cases, Review, Simulator, Users and roles.
@@ -93,14 +95,32 @@ uv run python -m evals.runners.test_report        # all tests → docs/test-repo
 uv run python -m evals.runners.retrieval_eval --ablation
 uv run python -m evals.runners.answer_eval        # full agent over the golden + red-team sets
 uv run python -m evals.loop.trajectory            # 35 case trajectories
+uv run python -m evals.runners.agent_metrics_eval --report   # TTFT, ITL, E2E, pass^k, cost per success
 uv run python scripts/make_release.py             # clean release zip (no caches, tooling or secrets)
 cd apps/web && npm run dev                        # UI with hot reload on http://localhost:5173/app
 ```
 
+## Testing
+
+Everything runs under pytest, offline:
+
+| Suite | What it covers |
+|---|---|
+| `tests/metrics` | every agent metric against hand-computed values |
+| `tests/api` | Entra ID token checks, sessions, CSRF, roles and lock-out guards, `/ops/agent-metrics`, the UI server |
+| `tests/scenarios`, `tests/adapters`, ... | the Ask and Case graphs, RAG, tools, MCP, keyless infrastructure |
+| `tests/e2e` | the real UI in a browser (Playwright): sign-in, roles, streaming answers, the case workflow, Arabic RTL, phone layout |
+
+```bash
+uv run pytest                                      # all suites (browser tests need the built UI)
+uv run playwright install chromium                 # once, for tests/e2e
+```
+
 ## Sign-in and roles
 
-People sign in to the web UI with Google; the service decides what they may do
-([ADR 0010](docs/adr/0010-web-ui-google-sign-in.md)). New users have no access until an admin
+People sign in to the web UI with Microsoft Entra ID: a work account, or a Google account through
+Entra External ID. Entra proves who they are; the service decides what they may do
+([ADR 0011](docs/adr/0011-web-ui-entra-id-sign-in.md)). New users have no access until an admin
 grants a role. Emails in `GHIDHA_ADMIN_EMAILS` are always Admin. API clients keep using Entra ID
 bearer tokens with app roles ([ADR 0004](docs/adr/0004-identity-entra.md)).
 
@@ -114,9 +134,9 @@ bearer tokens with app roles ([ADR 0004](docs/adr/0004-identity-entra.md)).
 | Corpus.Admin | manage the legal corpus |
 | Platform.Engineer | metrics, traces, deployments |
 
-To turn on Google sign-in, create an OAuth 2.0 *Web application* client in Google Cloud Console,
-add `http://localhost:8000` and your Container App URL as authorised JavaScript origins, and set
-`GHIDHA_GOOGLE_CLIENT_ID`.
+To turn sign-in on, run `infra/scripts/setup-entra-signin.ps1` once: it registers the web UI in
+your tenant and writes `GHIDHA_ENTRA_SPA_CLIENT_ID` and `GHIDHA_ENTRA_AUTHORITY` to the azd
+environment and `.env`. Adding Google: [docs/runbooks/entra-sign-in.md](docs/runbooks/entra-sign-in.md).
 
 ## Deploy to Azure
 
@@ -132,7 +152,7 @@ azd env new ghidha-dev
 azd env set AZURE_LOCATION uaenorth
 azd env set GHIDHA_OWNER_EMAIL you@example.com
 azd env set GHIDHA_ADMIN_EMAILS you@example.com
-azd env set GHIDHA_GOOGLE_CLIENT_ID <client-id>.apps.googleusercontent.com
+pwsh infra/scripts/setup-entra-signin.ps1               # registers the web UI in Entra ID
 azd up                                                  # provision + build + deploy (UI included)
 GHIDHA_USE_FAKES=false uv run python -m ghidha_adapters.ingest           # index the corpus
 GHIDHA_USE_FAKES=false uv run python -m evals.runners.retrieval_eval --backend azure --gate plan
@@ -147,8 +167,9 @@ once, then start the `deploy` workflow.
 ## Repository layout
 
 ```
-apps/api/            FastAPI: Ask and Case endpoints, auth (Entra + Google, roles), SSE, serves the UI
+apps/api/            FastAPI: Ask and Case endpoints, Entra ID sign-in and roles, SSE, serves the UI
 apps/web/            web UI: React, Vite, Tailwind, Base UI (EN/AR, RTL)
+packages/metrics/    agent_metrics: reusable, framework-agnostic agent evaluation metrics (stdlib only)
 packages/domain/     rules engine, router, budgets, rule pack (no I/O)
 packages/agents/     Ask and Case graphs, guards, fallback chain, versioned prompts, tools
 packages/rag/        Arabic normalisation, glossary, chunking, index schema, retrieval
@@ -165,7 +186,8 @@ docs/                ADRs, runbooks, evaluation and test reports, traceability
 
 - [AI engineering guide](docs/ai-engineering.md): harness, context, tools, memory, guardrails, evals, tracing
 - [Production concepts](docs/production-concepts.md): how each architecture concept maps to Azure, code and tests
-- [Evaluation report](docs/evaluation-report.md) and [test report](docs/test-report.md)
+- [Evaluation report](docs/evaluation-report.md), [agent metrics report](docs/agent-metrics-report.md) and [test report](docs/test-report.md)
+- [agent_metrics](packages/metrics/README.md): the reusable metrics package, usable from any agent project
 - [How it was built](docs/agentic-lifecycle.md), phase by phase, including what broke
 - [Architecture decisions](docs/adr/) and [runbooks](docs/runbooks/)
 

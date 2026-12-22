@@ -32,6 +32,7 @@ dev = [
   "ruff>=0.6",
   "mypy>=1.11",
   "fakeredis>=2.20",
+  "playwright>=1.66.1",
 ]
 
 [build-system]
@@ -40,6 +41,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = [
+  "packages/metrics/agent_metrics",
   "packages/domain/ghidha_domain",
   "packages/ports/ghidha_ports",
   "packages/rag/ghidha_rag",
@@ -50,7 +52,7 @@ packages = [
 
 [tool.pytest.ini_options]
 pythonpath = [
-  "packages/domain", "packages/ports", "packages/rag",
+  "packages/metrics", "packages/domain", "packages/ports", "packages/rag",
   "packages/adapters", "packages/agents", "apps/api", ".",
 ]
 testpaths = ["tests"]
@@ -68,7 +70,7 @@ ignore = ["RUF001", "RUF002", "RUF003", "B008"]  # Arabic text is intentional; F
 [tool.mypy]
 strict = true
 python_version = "3.12"
-mypy_path = "packages/domain:packages/ports:packages/rag:packages/adapters:packages/agents:apps/api"
+mypy_path = "packages/metrics:packages/domain:packages/ports:packages/rag:packages/adapters:packages/agents:apps/api"
 explicit_package_bases = true
 ignore_missing_imports = true
 

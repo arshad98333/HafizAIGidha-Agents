@@ -1,5 +1,5 @@
 import { Languages } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Brand } from "@/components/AppShell";
 import { Notice } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -7,78 +7,61 @@ import { Field, Input } from "@/components/ui/field";
 import { api, type ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
-import { useTheme } from "@/lib/theme";
 
-const GSI_SRC = "https://accounts.google.com/gsi/client";
-
-function loadGsi(): Promise<void> {
-  if (window.google?.accounts?.id) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`);
-    const s = existing ?? document.createElement("script");
-    s.addEventListener("load", () => resolve());
-    s.addEventListener("error", () => reject(new Error("gsi")));
-    if (!existing) {
-      s.src = GSI_SRC;
-      s.async = true;
-      document.head.appendChild(s);
-    }
-  });
+/** Microsoft's four-square mark, as its sign-in branding guidance asks for on the button. */
+function MicrosoftMark() {
+  return (
+    <svg viewBox="0 0 21 21" className="size-4 shrink-0" aria-hidden>
+      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+    </svg>
+  );
 }
 
-function GoogleButton({ clientId, onError }: { clientId: string; onError: (msg: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const { lang, t } = useI18n();
-  const { resolved } = useTheme();
+function EntraButton({ clientId, authority, onError }: { clientId: string; authority: string; onError: (msg: string) => void }) {
+  const { t } = useI18n();
   const { setMe } = useSession();
-  const [width, setWidth] = useState(320);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(Math.min(400, Math.max(200, Math.floor(el.clientWidth)))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const signIn = async () => {
+    setBusy(true);
+    onError("");
+    try {
+      // Loaded on demand: MSAL is only needed on this page.
+      const { PublicClientApplication } = await import("@azure/msal-browser");
+      const msalAuthority = authority.replace(/\/v2\.0\/?$/, "");
+      const pca = new PublicClientApplication({
+        auth: {
+          clientId,
+          authority: msalAuthority,
+          knownAuthorities: [new URL(msalAuthority).host],
+          redirectUri: `${window.location.origin}/app/auth-redirect.html`,
+        },
+        cache: { cacheLocation: "sessionStorage" },
+      });
+      await pca.initialize();
+      const result = await pca.loginPopup({ scopes: ["openid", "profile", "email"], prompt: "select_account" });
+      setMe(await api.signInEntra(result.idToken));
+    } catch (e) {
+      const code = (e as { errorCode?: string }).errorCode;
+      if (code === "user_cancelled") return;
+      onError(code === "popup_window_error" || code === "empty_window_error" ? t.signInPopupBlocked : (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  useEffect(() => {
-    let cancelled = false;
-    loadGsi()
-      .then(() => {
-        if (cancelled || !ref.current || !window.google) return;
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          ux_mode: "popup",
-          auto_select: false,
-          itp_support: true,
-          use_fedcm_for_button: true,
-          callback: async ({ credential }: { credential: string }) => {
-            try {
-              setMe(await api.signInGoogle(credential));
-            } catch (e) {
-              onError((e as ApiError).message);
-            }
-          },
-        });
-        ref.current.innerHTML = "";
-        window.google.accounts.id.renderButton(ref.current, {
-          type: "standard",
-          theme: resolved === "dark" ? "filled_black" : "outline",
-          size: "large",
-          text: "signin_with",
-          shape: "rectangular",
-          logo_alignment: "left",
-          width,
-          locale: lang,
-        });
-      })
-      .catch(() => onError(t.signInFailed));
-    return () => {
-      cancelled = true;
-    };
-  }, [clientId, lang, resolved, width, setMe, onError, t.signInFailed]);
-
-  return <div ref={ref} className="flex h-10 w-full justify-center" />;
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant="secondary" loading={busy} onClick={() => void signIn()} className="h-10 w-full">
+        {!busy && <MicrosoftMark />}
+        {t.signInMicrosoft}
+      </Button>
+      <p className="text-xs text-muted-foreground">{t.signInContinues}</p>
+    </div>
+  );
 }
 
 function DevSignIn({ onError }: { onError: (msg: string) => void }) {
@@ -140,10 +123,10 @@ export function SignIn() {
             </div>
             {config === null ? (
               <div className="h-10 animate-pulse rounded-md bg-neutral-soft" />
-            ) : config.google_client_id ? (
-              <GoogleButton clientId={config.google_client_id} onError={setError} />
+            ) : config.entra ? (
+              <EntraButton clientId={config.entra.client_id} authority={config.entra.authority} onError={setError} />
             ) : (
-              <Notice>{t.signInGoogleMissing}</Notice>
+              <Notice>{t.signInEntraMissing}</Notice>
             )}
             {error && <Notice tone="danger">{`${t.signInFailed}: ${error}`}</Notice>}
           </div>

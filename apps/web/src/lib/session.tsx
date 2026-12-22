@@ -34,7 +34,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMeState(null);
       setStatus("signed-out");
     });
-    api.authConfig().then(setConfig, () => setConfig({ google_client_id: null, dev_sign_in: false }));
+    api.authConfig().then(setConfig, () => setConfig({ entra: null, dev_sign_in: false }));
     void refresh();
   }, [refresh]);
 
@@ -52,7 +52,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         try {
           await api.signOut();
         } finally {
-          window.google?.accounts.id.disableAutoSelect();
+          try {
+            window.sessionStorage.clear(); // MSAL's sign-in cache lives here
+          } catch {
+            /* storage unavailable: nothing cached */
+          }
           setMeState(null);
           setStatus("signed-out");
         }
@@ -70,18 +74,3 @@ export function useSession() {
   return ctx;
 }
 
-// Google Identity Services (loaded on the sign-in page only)
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (opts: Record<string, unknown>) => void;
-          renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
-          disableAutoSelect: () => void;
-          cancel: () => void;
-        };
-      };
-    };
-  }
-}

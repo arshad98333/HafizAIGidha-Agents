@@ -1,8 +1,8 @@
 """Web UI sign-in and role-based access control.
 
     GET  /auth/config          public: which sign-in methods the UI should offer
-    POST /auth/google          exchange a Google ID token for a session cookie
-    POST /auth/dev             local only: sign in as any email (no Google client needed)
+    POST /auth/entra           exchange a Microsoft Entra ID token for a session cookie
+    POST /auth/dev             local only: sign in as any email (no Entra app needed)
     POST /auth/logout          clear the session
     GET  /auth/me              the signed-in user, roles and permissions
     GET  /admin/roles          role catalogue                        (users:admin)
@@ -10,7 +10,8 @@
     POST /admin/users          invite an email with roles            (users:admin)
     PUT  /admin/users/{email}  change roles or disable               (users:admin)
 
-Google proves who the user is; this service decides what they may do. Roles live in the
+Entra ID proves who the user is (work accounts, or Google accounts federated through Entra
+External ID); this service decides what they may do. Roles live in the
 role store (a JSON document in Blob Storage, keyless), never in the token, so a change
 applies on the user's next request. Emails in GHIDHA_ADMIN_EMAILS are always Admin and
 cannot be demoted or disabled from the UI, so the service can never lock its owner out.
@@ -28,6 +29,7 @@ from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from typing import Annotated, Any
 
+import httpx
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from ghidha_adapters.settings import Settings
@@ -37,8 +39,7 @@ from .auth import ROLE_PERMISSIONS, SESSION_COOKIE, Principal, require, settings
 
 log = logging.getLogger("ghidha.accounts")
 
-GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
-GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+ID_TOKEN_MAX_AGE_S = 600  # an ID token is exchanged right after sign-in, never replayed later
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ROLE = "Admin"
 NOT_FOUND = ("KeyError", "ResourceNotFoundError")  # in-memory store, Azure Blob
@@ -206,27 +207,44 @@ class AccountStore:
 # --- tokens -------------------------------------------------------------------------------
 
 
-@lru_cache
-def _google_jwks() -> jwt.PyJWKClient:
-    return jwt.PyJWKClient(GOOGLE_CERTS_URL, cache_keys=True)
+@dataclass(frozen=True)
+class OidcProvider:
+    issuer: str
+    jwks: Any  # anything with get_signing_key_from_jwt(token) -> key with .key
 
 
-def verify_google_id_token(token: str, client_id: str, jwks: Any = None) -> dict[str, Any]:
-    """Signature (Google's published keys), audience (our client ID), issuer, expiry and a
-    verified email. Raises jwt.PyJWTError on any failure."""
-    key = (jwks or _google_jwks()).get_signing_key_from_jwt(token)
+@lru_cache(maxsize=4)
+def discover(authority: str) -> OidcProvider:
+    """The tenant's issuer and signing keys from its OpenID configuration. Single tenant only:
+    a multi-tenant authority (common, organizations) would accept any Entra tenant's users."""
+    url = authority.rstrip("/") + "/.well-known/openid-configuration"
+    meta = httpx.get(url, timeout=10).raise_for_status().json()
+    if "{tenantid}" in meta["issuer"]:
+        raise RuntimeError("GHIDHA_ENTRA_AUTHORITY must name one tenant, not common/organizations")
+    return OidcProvider(issuer=meta["issuer"], jwks=jwt.PyJWKClient(meta["jwks_uri"], cache_keys=True))
+
+
+def verify_entra_id_token(token: str, client_id: str, provider: OidcProvider) -> dict[str, Any]:
+    """Signature (the tenant's published keys), audience (our SPA client ID), the tenant's exact
+    issuer, expiry, a fresh issue time and an email. Raises jwt.PyJWTError on any failure."""
+    key = provider.jwks.get_signing_key_from_jwt(token)
     claims: dict[str, Any] = jwt.decode(
         token,
         key.key,
         algorithms=["RS256"],
         audience=client_id,
+        issuer=provider.issuer,
         options={"require": ["exp", "iat", "iss", "sub", "aud"]},
         leeway=30,
     )
-    if claims.get("iss") not in GOOGLE_ISSUERS:
-        raise jwt.InvalidIssuerError("not a Google token")
-    if not claims.get("email") or claims.get("email_verified") is not True:
-        raise jwt.InvalidTokenError("email not verified")
+    if time.time() - float(claims["iat"]) > ID_TOKEN_MAX_AGE_S:
+        raise jwt.InvalidTokenError("ID token too old")
+    # External ID returns `email` (verified by an email code, or by Google when federated);
+    # workforce tenants return the sign-in name in `preferred_username`.
+    email = claims.get("email") or claims.get("preferred_username") or ""
+    if not EMAIL_RE.match(str(email)):
+        raise jwt.InvalidTokenError("no email in the token")
+    claims["email"] = str(email)
     return claims
 
 
@@ -265,8 +283,8 @@ def session_secret(request: Request, settings: Settings) -> str:
 # --- routes -------------------------------------------------------------------------------
 
 
-class GoogleSignIn(BaseModel):
-    credential: str = Field(min_length=20, max_length=8000)
+class EntraSignIn(BaseModel):
+    id_token: str = Field(min_length=20, max_length=16000)
 
 
 class DevSignIn(BaseModel):
@@ -328,8 +346,11 @@ def build_router() -> APIRouter:
 
     @router.get("/auth/config")
     async def auth_config(settings: SettingsDep) -> dict[str, Any]:
+        entra = settings.entra_spa_client_id and settings.entra_authority
         return {
-            "google_client_id": settings.google_client_id or None,
+            "entra": {"client_id": settings.entra_spa_client_id, "authority": settings.entra_authority}
+            if entra
+            else None,
             "dev_sign_in": settings.env == "local",
         }
 
@@ -354,27 +375,25 @@ def build_router() -> APIRouter:
         log.info("sign_in", extra={"method": method, "roles": ",".join(store.roles_for(acct.email))})
         return _me(store, acct, method, settings)
 
-    @router.post("/auth/google")
-    async def google_sign_in(
-        body: GoogleSignIn, request: Request, response: Response, settings: SettingsDep
+    @router.post("/auth/entra")
+    async def entra_sign_in(
+        body: EntraSignIn, request: Request, response: Response, settings: SettingsDep
     ) -> dict[str, Any]:
-        if not settings.google_client_id:
-            raise HTTPException(404, "Google sign-in is not configured")
-        jwks = getattr(request.app.state, "google_jwks", None)
+        if not (settings.entra_spa_client_id and settings.entra_authority):
+            raise HTTPException(404, "Entra ID sign-in is not configured")
         try:
+            provider = getattr(request.app.state, "entra_oidc", None) or await asyncio.to_thread(
+                discover, settings.entra_authority
+            )
             claims = await asyncio.to_thread(
-                verify_google_id_token, body.credential, settings.google_client_id, jwks
+                verify_entra_id_token, body.id_token, settings.entra_spa_client_id, provider
             )
         except jwt.PyJWTError as exc:
-            raise HTTPException(401, "Google sign-in could not be verified") from exc
+            raise HTTPException(401, "Entra ID sign-in could not be verified") from exc
+        except httpx.HTTPError as exc:
+            raise HTTPException(503, "Entra ID is unreachable") from exc
         return await _sign_in(
-            request,
-            response,
-            settings,
-            str(claims["email"]),
-            str(claims.get("name", "")),
-            str(claims.get("picture", "")),
-            "google",
+            request, response, settings, claims["email"], str(claims.get("name", "")), "", "entra"
         )
 
     @router.post("/auth/dev")

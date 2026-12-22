@@ -8,6 +8,7 @@
     GET  /cases               cases in the caller's tenant (own cases; reviewers see all)
     GET  /simulate/catalog    products the simulator and rules engine know
     GET  /review-queue        needs_review answers + cases waiting on a person
+    GET  /ops/agent-metrics   TTFT, ITL, E2E per workflow, grounding, cost per success, user signals
     /auth/*, /admin/*         web UI sign-in and role management (accounts.py)
     GET  /app/*               the web UI (built from apps/web)
     POST /feedback            thumbs up/down
@@ -26,7 +27,10 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
+from agent_metrics import latency as agent_latency
+from agent_metrics.models import StreamEvent
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -46,6 +50,7 @@ from sse_starlette.sse import EventSourceResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .accounts import AccountStore, build_router, load_session_key
+from .agent_metrics_view import live_summary
 from .auth import Principal, require
 from .platform import CorrelationMiddleware, Idempotency, Metrics, RateLimiter, correlation_id
 
@@ -262,6 +267,7 @@ def create_app(
             start = time.perf_counter()
             first_token: float | None = None
             final: dict[str, Any] = {}
+            stream: list[tuple[float, str, bool]] = []  # (ms, event, carries answer text), no text kept
             yield {"event": "meta", "data": json.dumps({"request_id": request_id, "correlation_id": cid})}
             request_context.set(
                 {"correlation_id": cid, "request_id": request_id, "tenant_id": principal.tenant_id}
@@ -278,8 +284,11 @@ def create_app(
                     config={"recursion_limit": RECURSION_LIMIT},
                 ):
                     if mode == "custom":
-                        if chunk["type"] == "token" and first_token is None:
-                            first_token = (time.perf_counter() - start) * 1000
+                        now = round((time.perf_counter() - start) * 1000, 2)
+                        content = chunk["type"] == "token" and bool(str(chunk.get("text", "")).strip())
+                        stream.append((now, chunk["type"], content))
+                        if content and first_token is None:
+                            first_token = now  # first real answer text, not a status event or filler
                         yield {"event": chunk["type"], "data": json.dumps(chunk, ensure_ascii=False)}
                     else:
                         final = chunk
@@ -310,6 +319,14 @@ def create_app(
                 ),
                 "retrieval": final.get("retrieval"),
                 "ttft_ms": first_token,
+                "first_event_ms": stream[0][0] if stream else None,
+                "itl_ms": {
+                    k: v
+                    for k, v in agent_latency.itl(
+                        StreamEvent(t, k2, "x" if c else "") for t, k2, c in stream
+                    ).items()
+                    if k in ("p50_ms", "p95_ms", "max_ms", "stalls")
+                },
                 "total_ms": round((time.perf_counter() - start) * 1000, 1),
             }
             store.save_answer(
@@ -321,6 +338,10 @@ def create_app(
                     "usage": final.get("usage", []),
                     "context_report": final.get("context_report"),
                     "verdict": final.get("verdict"),
+                    "stream": stream,
+                    "session_id": body.session_id,
+                    "user": principal.subject,
+                    "at": time.time(),
                 }
             )
             m.inc("ask_total", outcome=record["outcome"])
@@ -329,6 +350,7 @@ def create_app(
             if record["cache_hit"]:
                 m.inc("cache_hits_total", kind=str(record["cache_hit"]))
             m.observe_ttft(first_token)
+            m.observe("itl_ms_p95", record["itl_ms"]["p95_ms"])
             gen = [t for t in final.get("trace", []) if t["node"] == "generate"]
             log.info(
                 "ask_completed",
@@ -352,6 +374,18 @@ def create_app(
             yield {"event": "answer", "data": json.dumps(record, ensure_ascii=False)}
 
         return EventSourceResponse(events())
+
+    @app.get("/ops/agent-metrics")
+    async def agent_metrics(
+        request: Request, principal: Annotated[Principal, Depends(require("ops:read"))]
+    ) -> dict[str, Any]:
+        """Live agent metrics over this tenant's answers in memory (Application Insights has the
+        long-term series). Success is a human review when there is one, else the verifier."""
+        store: Store = request.app.state.store
+        answers = [a for a in store.answers.values() if a.get("tenant_id") == principal.tenant_id]
+        ids = {a["request_id"] for a in answers}
+        feedback = [f for f in store.feedback if f.get("request_id") in ids]
+        return {"answers": len(answers), **live_summary(answers, store.reviews, feedback)}
 
     @app.get("/simulate/catalog")
     async def simulate_catalog(_: Annotated[Principal, Depends(require("simulate"))]) -> list[dict[str, Any]]:
@@ -681,34 +715,36 @@ def create_app(
         target = (web_root / path).resolve()
         hashed = target.is_file() and target.is_relative_to(web_root) and path.startswith("assets/")
         file = target if (target.is_file() and target.is_relative_to(web_root)) else index
-        headers = dict(WEB_SECURITY_HEADERS)
+        headers = web_headers(settings.entra_authority)
         headers["Cache-Control"] = "public, max-age=31536000, immutable" if hashed else "no-cache"
         return FileResponse(file, headers=headers)
 
     return app
 
 
-# Google Identity Services runs in an iframe/popup from accounts.google.com; nothing else is
-# loaded from outside this origin.
-WEB_SECURITY_HEADERS = {
-    "Content-Security-Policy": "; ".join(
-        [
-            "default-src 'self'",
-            "script-src 'self' https://accounts.google.com/gsi/client",
-            "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
-            "frame-src https://accounts.google.com/gsi/",
-            "connect-src 'self' https://accounts.google.com/gsi/",
-            "img-src 'self' data: https://*.googleusercontent.com",
-            "font-src 'self'",
-            "base-uri 'none'",
-            "form-action 'self'",
-            "frame-ancestors 'none'",
-        ]
-    ),
-    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-    "X-Content-Type-Options": "nosniff",
-}
+def web_headers(entra_authority: str) -> dict[str, str]:
+    """Security headers for the UI. Only the Entra authority's origin is reachable from the
+    page (MSAL reads its OpenID configuration and keys); sign-in itself runs in a popup."""
+    parts = urlsplit(entra_authority)
+    idp = f" {parts.scheme}://{parts.netloc}" if parts.scheme and parts.netloc else ""
+    csp = [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        f"connect-src 'self'{idp}",
+        f"frame-src 'self'{idp}",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+    return {
+        "Content-Security-Policy": "; ".join(csp),
+        "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "X-Content-Type-Options": "nosniff",
+    }
 
 
 app = create_app()

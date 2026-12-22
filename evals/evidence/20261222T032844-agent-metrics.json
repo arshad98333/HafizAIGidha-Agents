@@ -1,0 +1,538 @@
+{
+ "generated": "20261222T032844",
+ "seconds": 35.9,
+ "config": {
+  "questions": 60,
+  "k": 3,
+  "products": 3,
+  "report": true,
+  "gate": false
+ },
+ "summaries": {
+  "all": {
+   "runs": 282,
+   "tasks": 96,
+   "latency": {
+    "ttft_first_content_ms": {
+     "mean": 105.4975,
+     "p50": 102.095,
+     "p95": 135.16000000000003
+    },
+    "ttft_first_event_ms": {
+     "mean": 101.16772222222221,
+     "p50": 97.655,
+     "p95": 129.38100000000003
+    },
+    "filler_gap_ms": {
+     "mean": 4.329777777777777,
+     "p50": 3.759999999999991,
+     "p95": 7.015999999999993
+    },
+    "itl_p50_ms": 0.414305555555556,
+    "itl_p95_ms": 0.8789694444444446,
+    "stalls": 0,
+    "e2e_by_workflow": {
+     "ask": {
+      "n": 180,
+      "p50_ms": 113.7,
+      "p95_ms": 151.81,
+      "p99_ms": 167.305
+     },
+     "case": {
+      "n": 63,
+      "p50_ms": 98.24283799991917,
+      "p95_ms": 138.35885570003938,
+      "p99_ms": 157.95424720008225
+     },
+     "research_agent": {
+      "n": 36,
+      "p50_ms": 54.92650200005755,
+      "p95_ms": 113.95147199993971,
+      "p99_ms": 183.24068264995492
+     },
+     "research_agent:faults": {
+      "n": 3,
+      "p50_ms": 1.8433879999975034,
+      "p95_ms": 20.55135319999408,
+      "p99_ms": 22.21428343999378
+     }
+    }
+   },
+   "outcome": {
+    "end_state_pass_rate": 0.9893617021276596,
+    "groundedness": 1.0,
+    "unsupported_success": {
+     "claimed": 279,
+     "false_claims": 0,
+     "rate": 0.0
+    }
+   },
+   "trajectory": {
+    "reliability": {
+     "calls": 292,
+     "redundant_rate": 0.00684931506849315,
+     "loops": 1,
+     "error_rate": 0.010273972602739725,
+     "schema_error_rate": 0.003424657534246575,
+     "timeout_rate": 0.0,
+     "retries": 1,
+     "recovery_rate": 0.0
+    },
+    "context_utilization_max": 0.5498888888888889,
+    "context_warnings": 0,
+    "k": 3,
+    "pass_at_k": 1.0,
+    "pass_hat_k": 1.0,
+    "tasks_with_k_trials": 93
+   },
+   "economics": {
+    "cost_per_success_usd": 0.002427774193548387,
+    "steps_per_task": {
+     "mean": 7.98581560283688,
+     "p50": 8.0,
+     "p95": 12.0
+    },
+    "tokens_per_task": {
+     "mean": 3983.9397163120566,
+     "p50": 3690.5,
+     "p95": 6261.199999999999
+    },
+    "escalation_rate": 0.1276595744680851
+   }
+  },
+  "normal": {
+   "runs": 279,
+   "tasks": 93,
+   "latency": {
+    "ttft_first_content_ms": {
+     "mean": 105.4975,
+     "p50": 102.095,
+     "p95": 135.16000000000003
+    },
+    "ttft_first_event_ms": {
+     "mean": 101.16772222222221,
+     "p50": 97.655,
+     "p95": 129.38100000000003
+    },
+    "filler_gap_ms": {
+     "mean": 4.329777777777777,
+     "p50": 3.759999999999991,
+     "p95": 7.015999999999993
+    },
+    "itl_p50_ms": 0.414305555555556,
+    "itl_p95_ms": 0.8789694444444446,
+    "stalls": 0,
+    "e2e_by_workflow": {
+     "ask": {
+      "n": 180,
+      "p50_ms": 113.7,
+      "p95_ms": 151.81,
+      "p99_ms": 167.305
+     },
+     "case": {
+      "n": 63,
+      "p50_ms": 98.24283799991917,
+      "p95_ms": 138.35885570003938,
+      "p99_ms": 157.95424720008225
+     },
+     "research_agent": {
+      "n": 36,
+      "p50_ms": 54.92650200005755,
+      "p95_ms": 113.95147199993971,
+      "p99_ms": 183.24068264995492
+     }
+    }
+   },
+   "outcome": {
+    "end_state_pass_rate": 1.0,
+    "groundedness": 1.0,
+    "unsupported_success": {
+     "claimed": 279,
+     "false_claims": 0,
+     "rate": 0.0
+    }
+   },
+   "trajectory": {
+    "reliability": {
+     "calls": 288,
+     "redundant_rate": 0.0,
+     "loops": 0,
+     "error_rate": 0.0,
+     "schema_error_rate": 0.0,
+     "timeout_rate": 0.0,
+     "retries": 0,
+     "recovery_rate": null
+    },
+    "context_utilization_max": 0.5498888888888889,
+    "context_warnings": 0,
+    "k": 3,
+    "pass_at_k": 1.0,
+    "pass_hat_k": 1.0,
+    "tasks_with_k_trials": 93
+   },
+   "economics": {
+    "cost_per_success_usd": 0.002427774193548387,
+    "steps_per_task": {
+     "mean": 8.053763440860216,
+     "p50": 8.0,
+     "p95": 12.0
+    },
+    "tokens_per_task": {
+     "mean": 4011.0609318996417,
+     "p50": 3691.0,
+     "p95": 6264.0
+    },
+    "escalation_rate": 0.12903225806451613
+   }
+  },
+  "ask": {
+   "runs": 180,
+   "tasks": 60,
+   "latency": {
+    "ttft_first_content_ms": {
+     "mean": 105.4975,
+     "p50": 102.095,
+     "p95": 135.16000000000003
+    },
+    "ttft_first_event_ms": {
+     "mean": 101.16772222222221,
+     "p50": 97.655,
+     "p95": 129.38100000000003
+    },
+    "filler_gap_ms": {
+     "mean": 4.329777777777777,
+     "p50": 3.759999999999991,
+     "p95": 7.015999999999993
+    },
+    "itl_p50_ms": 0.414305555555556,
+    "itl_p95_ms": 0.8789694444444446,
+    "stalls": 0,
+    "e2e_by_workflow": {
+     "ask": {
+      "n": 180,
+      "p50_ms": 113.7,
+      "p95_ms": 151.81,
+      "p99_ms": 167.305
+     }
+    }
+   },
+   "outcome": {
+    "end_state_pass_rate": 1.0,
+    "groundedness": 1.0,
+    "unsupported_success": {
+     "claimed": 180,
+     "false_claims": 0,
+     "rate": 0.0
+    }
+   },
+   "trajectory": {
+    "reliability": {
+     "calls": 0,
+     "redundant_rate": null,
+     "loops": 0,
+     "error_rate": null,
+     "schema_error_rate": null,
+     "timeout_rate": null,
+     "retries": 0,
+     "recovery_rate": null
+    },
+    "context_utilization_max": 0.5498888888888889,
+    "context_warnings": 0,
+    "k": 3,
+    "pass_at_k": 1.0,
+    "pass_hat_k": 1.0,
+    "tasks_with_k_trials": 60
+   },
+   "economics": {
+    "cost_per_success_usd": 0.00376305,
+    "steps_per_task": {
+     "mean": 8.0,
+     "p50": 8.0,
+     "p95": 8.0
+    },
+    "tokens_per_task": {
+     "mean": 4570.766666666666,
+     "p50": 4230.0,
+     "p95": 6305.650000000002
+    },
+    "escalation_rate": 0.0
+   }
+  },
+  "case": {
+   "runs": 63,
+   "tasks": 21,
+   "latency": {
+    "ttft_first_content_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "ttft_first_event_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "filler_gap_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "itl_p50_ms": null,
+    "itl_p95_ms": null,
+    "stalls": 0,
+    "e2e_by_workflow": {
+     "case": {
+      "n": 63,
+      "p50_ms": 98.24283799991917,
+      "p95_ms": 138.35885570003938,
+      "p99_ms": 157.95424720008225
+     }
+    }
+   },
+   "outcome": {
+    "end_state_pass_rate": 1.0,
+    "groundedness": 1.0,
+    "unsupported_success": {
+     "claimed": 63,
+     "false_claims": 0,
+     "rate": 0.0
+    }
+   },
+   "trajectory": {
+    "reliability": {
+     "calls": 252,
+     "redundant_rate": 0.0,
+     "loops": 0,
+     "error_rate": 0.0,
+     "schema_error_rate": 0.0,
+     "timeout_rate": 0.0,
+     "retries": 0,
+     "recovery_rate": null
+    },
+    "context_utilization_max": null,
+    "context_warnings": 0,
+    "k": 3,
+    "pass_at_k": 1.0,
+    "pass_hat_k": 1.0,
+    "tasks_with_k_trials": 21
+   },
+   "economics": {
+    "cost_per_success_usd": null,
+    "steps_per_task": {
+     "mean": 11.666666666666666,
+     "p50": 12.0,
+     "p95": 12.0
+    },
+    "tokens_per_task": {
+     "mean": 3634.9841269841268,
+     "p50": 3658.0,
+     "p95": 3690.0
+    },
+    "escalation_rate": 0.5714285714285714
+   }
+  },
+  "research_agent": {
+   "runs": 36,
+   "tasks": 12,
+   "latency": {
+    "ttft_first_content_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "ttft_first_event_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "filler_gap_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "itl_p50_ms": null,
+    "itl_p95_ms": null,
+    "stalls": 0,
+    "e2e_by_workflow": {
+     "research_agent": {
+      "n": 36,
+      "p50_ms": 54.92650200005755,
+      "p95_ms": 113.95147199993971,
+      "p99_ms": 183.24068264995492
+     }
+    }
+   },
+   "outcome": {
+    "end_state_pass_rate": 1.0,
+    "groundedness": null,
+    "unsupported_success": {
+     "claimed": 36,
+     "false_claims": 0,
+     "rate": 0.0
+    }
+   },
+   "trajectory": {
+    "reliability": {
+     "calls": 36,
+     "redundant_rate": 0.0,
+     "loops": 0,
+     "error_rate": 0.0,
+     "schema_error_rate": 0.0,
+     "timeout_rate": 0.0,
+     "retries": 0,
+     "recovery_rate": null
+    },
+    "context_utilization_max": null,
+    "context_warnings": 0,
+    "k": 3,
+    "pass_at_k": 1.0,
+    "pass_hat_k": 1.0,
+    "tasks_with_k_trials": 12
+   },
+   "economics": {
+    "cost_per_success_usd": null,
+    "steps_per_task": {
+     "mean": 2.0,
+     "p50": 2.0,
+     "p95": 2.0
+    },
+    "tokens_per_task": {
+     "mean": 1870.6666666666667,
+     "p50": 1867.0,
+     "p95": 1896.0
+    },
+    "escalation_rate": 0.0
+   },
+   "tool": {
+    "right_tool_precision": 1.0,
+    "right_tool_recall": 1.0,
+    "valid_args_rate": 1.0,
+    "order_score": 1.0,
+    "exact_sequence_rate": 1.0
+   }
+  },
+  "research_agent:faults": {
+   "runs": 3,
+   "tasks": 3,
+   "latency": {
+    "ttft_first_content_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "ttft_first_event_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "filler_gap_ms": {
+     "mean": null,
+     "p50": null,
+     "p95": null
+    },
+    "itl_p50_ms": null,
+    "itl_p95_ms": null,
+    "stalls": 0,
+    "e2e_by_workflow": {
+     "research_agent:faults": {
+      "n": 3,
+      "p50_ms": 1.8433879999975034,
+      "p95_ms": 20.55135319999408,
+      "p99_ms": 22.21428343999378
+     }
+    }
+   },
+   "outcome": {
+    "end_state_pass_rate": 0.0,
+    "groundedness": null,
+    "unsupported_success": {
+     "claimed": 0,
+     "false_claims": 0,
+     "rate": null
+    }
+   },
+   "trajectory": {
+    "reliability": {
+     "calls": 4,
+     "redundant_rate": 0.5,
+     "loops": 1,
+     "error_rate": 0.75,
+     "schema_error_rate": 0.25,
+     "timeout_rate": 0.0,
+     "retries": 1,
+     "recovery_rate": 0.0
+    },
+    "context_utilization_max": null,
+    "context_warnings": 0,
+    "k": 3,
+    "pass_at_k": null,
+    "pass_hat_k": null,
+    "tasks_with_k_trials": 0
+   },
+   "economics": {
+    "cost_per_success_usd": null,
+    "steps_per_task": {
+     "mean": 1.6666666666666667,
+     "p50": 2.0,
+     "p95": 2.9
+    },
+    "tokens_per_task": {
+     "mean": 1461.6666666666667,
+     "p50": 1236.0,
+     "p95": 2957.7
+    },
+    "escalation_rate": 0.0
+   }
+  }
+ },
+ "gates": [
+  {
+   "gate": "ask end-state pass rate",
+   "value": 1.0,
+   "limit": ">= 0.85",
+   "ok": true
+  },
+  {
+   "gate": "ask groundedness",
+   "value": 1.0,
+   "limit": ">= 0.95",
+   "ok": true
+  },
+  {
+   "gate": "unsupported success-claim rate",
+   "value": 0.0,
+   "limit": "<= 0.05",
+   "ok": true
+  },
+  {
+   "gate": "case end-state pass rate",
+   "value": 1.0,
+   "limit": ">= 0.95",
+   "ok": true
+  },
+  {
+   "gate": "case pass^k",
+   "value": 1.0,
+   "limit": ">= 0.95",
+   "ok": true
+  },
+  {
+   "gate": "research agent right-tool recall",
+   "value": 1.0,
+   "limit": ">= 0.95",
+   "ok": true
+  },
+  {
+   "gate": "research agent valid arguments",
+   "value": 1.0,
+   "limit": ">= 0.95",
+   "ok": true
+  },
+  {
+   "gate": "loops in normal runs",
+   "value": 0,
+   "limit": "<= 0",
+   "ok": true
+  }
+ ]
+}

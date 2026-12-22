@@ -14,5 +14,12 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
   server: { port: 5173, proxy: Object.fromEntries(apiPaths.map((p) => [p, api])) },
   // assetsInlineLimit 0: fonts stay files, so the CSP can keep font-src 'self' (no data: URLs)
-  build: { outDir: "dist", sourcemap: false, chunkSizeWarningLimit: 700, assetsInlineLimit: 0 },
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    chunkSizeWarningLimit: 700,
+    assetsInlineLimit: 0,
+    // auth-redirect.html: the page Entra ID returns the sign-in popup to (MSAL redirect bridge)
+    rollupOptions: { input: { main: path.resolve(__dirname, "index.html"), redirect: path.resolve(__dirname, "auth-redirect.html") } },
+  },
 });

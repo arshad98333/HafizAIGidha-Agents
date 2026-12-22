@@ -10,7 +10,7 @@ export type Me = {
   method: string;
 };
 
-export type AuthConfig = { google_client_id: string | null; dev_sign_in: boolean };
+export type AuthConfig = { entra: { client_id: string; authority: string } | null; dev_sign_in: boolean };
 
 export type Passage = { key: string; title: string; url?: string | null };
 
@@ -208,7 +208,7 @@ export async function request<T>(method: string, path: string, body?: unknown, e
 export const api = {
   authConfig: () => request<AuthConfig>("GET", "/auth/config"),
   me: () => request<Me>("GET", "/auth/me"),
-  signInGoogle: (credential: string) => request<Me>("POST", "/auth/google", { credential }),
+  signInEntra: (id_token: string) => request<Me>("POST", "/auth/entra", { id_token }),
   signInDev: (email: string, name: string) => request<Me>("POST", "/auth/dev", { email, name }),
   signOut: () => request<void>("POST", "/auth/logout"),
 

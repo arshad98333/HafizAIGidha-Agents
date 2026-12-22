@@ -29,7 +29,7 @@ jobs:
       - name: Unit, contract, graph trajectory and API tests (85% floor on domain, agents, rag)
         run: >
           uv run pytest --cov=ghidha_domain --cov=ghidha_agents --cov=ghidha_rag
-          --cov=ghidha_adapters --cov=ghidha_api --cov-fail-under=85
+          --cov=ghidha_adapters --cov=ghidha_api --cov=agent_metrics --cov-fail-under=85
       - name: Committed corpus matches the sources
         run: uv run python -m ghidha_rag.build_corpus --check
       - name: Retrieval eval (local baseline gate) and ablation
@@ -45,6 +45,8 @@ jobs:
           uv run python -m evals.loop.compare --kind answers --current "$(ls -t evals/results/*answers*.json | head -1)"
       - name: Trajectory evals (case agents, 35 runs)
         run: uv run python -m evals.loop.trajectory
+      - name: Agent metrics gate (TTFT/ITL, end state, grounding, false success claims, tool use, pass^k)
+        run: uv run python -m evals.runners.agent_metrics_eval --questions 30 --k 2 --gate
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: eval-results, path: evals/results/, retention-days: 14 }
@@ -63,6 +65,20 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Type-check and build the web UI
         run: npm run build
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.12 && uv sync
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - name: Build the web UI
+        working-directory: apps/web
+        run: npm ci --no-audit --no-fund && npm run build
+      - run: uv run playwright install --with-deps chromium
+      - name: Browser tests of the UI (pytest + Playwright)
+        run: uv run pytest tests/e2e -v
   image:
     runs-on: ubuntu-latest
     steps:
