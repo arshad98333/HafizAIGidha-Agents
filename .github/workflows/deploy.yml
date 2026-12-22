@@ -23,7 +23,7 @@ jobs:
       GHIDHA_STAGE: ${{ inputs.environment || 'dev' }}
       GHIDHA_OWNER_EMAIL: ${{ vars.GHIDHA_OWNER_EMAIL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: Azure/setup-azd@v2
       - name: azd login (OIDC)
         run: |
