@@ -8,7 +8,7 @@ Memory architecture of the project (docs/ai-engineering.md):
 | Short-term   | last turns of a conversation           | SessionMemory (Redis)         | 1 h TTL         |
 | Episodic     | precedents: human overrides & changes  | LongTermMemory (Postgres)     | 365 d TTL       |
 | Semantic     | law, standards, rules                  | corpus (AI Search), rule pack | corpus version  |
-| Procedural   | how to behave                          | versioned prompts, CLAUDE.md  | release         |
+| Procedural   | how to behave                          | versioned prompts             | release         |
 | Lessons      | reviewer corrections of answers        | LongTermMemory → golden set   | 365 d / forever |
 
 Write policy (enforced by the guardrail pipeline): only items approved by a named human are

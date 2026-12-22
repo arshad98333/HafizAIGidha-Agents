@@ -133,7 +133,7 @@ export function AnswerOutcomeBadge({ outcome }: { outcome: AnswerOutcome }) {
 
 export function OutcomeBadge({ outcome }: { outcome: ShipmentOutcome | null | undefined }) {
   const { t } = useI18n();
-  if (!outcome) return <span className="text-subtle-foreground">–</span>;
+  if (!outcome) return <span className="text-subtle-foreground">-</span>;
   return <Badge tone={shipmentTone[outcome] ?? "neutral"}>{t[outcome] ?? outcome}</Badge>;
 }
 

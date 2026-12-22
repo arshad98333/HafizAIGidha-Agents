@@ -1,7 +1,7 @@
 """Durable LangGraph checkpointer for the Case graph (human-review state).
 
 With `GHIDHA_POSTGRES_HOST` set, cases are checkpointed in Azure Database for PostgreSQL, so a
-case paused at H1–H4 survives restarts and can be resumed on any replica. Sign-in is keyless:
+case paused at H1-H4 survives restarts and can be resumed on any replica. Sign-in is keyless:
 the server has password auth disabled, and every new pooled connection fetches a fresh Entra
 token (`identity.postgres_conninfo`). Without a host (local, tests, dev without the case store)
 state stays in memory and a warning is logged, because paused cases are then lost on restart.

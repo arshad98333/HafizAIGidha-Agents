@@ -1,7 +1,7 @@
 """The Case graph: evidence intake → rules → regulation ‖ evidence gaps → draft ⇄ verify
 → human approval → (second sign-off) → signed record.
 
-Patterns used (see docs/production-concepts.md):
+Patterns used:
 - supervisor: deterministic code edges decide every step (no LLM supervisor)
 - parallel: one parser per file via `Send`; regulation and evidence-gap agents in parallel
 - reflection: draft → verify → redraft, at most two rounds

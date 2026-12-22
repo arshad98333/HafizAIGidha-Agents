@@ -1,6 +1,6 @@
 # Agent metrics report
 
-Generated 20261222T032844 by `evals/runners/agent_metrics_eval.py` with the reusable [agent_metrics](../packages/metrics/README.md) package. Offline: scripted models, real graphs, retrieval, verification and rules engine. 60 golden questions, 3 products x 7 shipment faults, 12 research tasks; every task run 3 times. Committed evidence: `evals/evidence/20261222T032844-agent-metrics.json`.
+Generated 20261222T175031 by `evals/runners/agent_metrics_eval.py` with the reusable [agent_metrics](../packages/metrics/README.md) package. Offline: scripted models, real graphs, retrieval, verification and rules engine. 60 golden questions, 3 products x 7 shipment faults, 12 research tasks; every task run 3 times. Committed evidence: `evals/evidence/20261222T175031-agent-metrics.json`.
 
 Latency below is pipeline overhead with scripted models, not model latency. Production numbers (real models, real users) come from `GET /ops/agent-metrics` and Application Insights; user signals (rephrase, abandonment, 7-day return) exist only there.
 
@@ -23,10 +23,10 @@ Latency below is pipeline overhead with scripted models, not model latency. Prod
 
 | Group | Metric | Value |
 |---|---|---|
-| Streaming and latency | TTFT, first content token p50 / p95 (ms) | 102.1 / 135.2 |
-|  | First event (status, filler) p50 (ms) | 97.7 |
-|  | Filler gap p95 (ms) | 7.016 |
-|  | Inter-token latency p50 / p95 (ms) | 0.414 / 0.879 |
+| Streaming and latency | TTFT, first content token p50 / p95 (ms) | 70.8 / 79.6 |
+|  | First event (status, filler) p50 (ms) | 67.4 |
+|  | Filler gap p95 (ms) | 3.730 |
+|  | Inter-token latency p50 / p95 (ms) | 0.297 / 0.497 |
 |  | Stream stalls (> 500 ms) | 0 |
 | Outcome and grounding | End-state pass rate | 1.000 |
 |  | Groundedness (claims backed by supplied sources) | 1.000 |
@@ -44,7 +44,7 @@ End-to-end latency per workflow:
 
 | Workflow | n | p50 ms | p95 ms | p99 ms |
 |---|---|---|---|---|
-| ask | 180 | 113.7 | 151.8 | 167.3 |
+| ask | 180 | 79.2 | 87.7 | 93.1 |
 
 ## Case (H1 to H4)
 
@@ -73,7 +73,7 @@ End-to-end latency per workflow:
 
 | Workflow | n | p50 ms | p95 ms | p99 ms |
 |---|---|---|---|---|
-| case | 63 | 98.2 | 138.4 | 158.0 |
+| case | 63 | 72.4 | 75.5 | 78.6 |
 
 ## Research agent (tool use)
 
@@ -102,7 +102,7 @@ End-to-end latency per workflow:
 
 | Workflow | n | p50 ms | p95 ms | p99 ms |
 |---|---|---|---|---|
-| research_agent | 36 | 54.9 | 114.0 | 183.2 |
+| research_agent | 36 | 36.9 | 56.3 | 106.5 |
 
 Tool-call correctness against `search_regulations` and its JSON schema:
 

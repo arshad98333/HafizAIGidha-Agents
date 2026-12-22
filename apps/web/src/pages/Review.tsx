@@ -71,7 +71,7 @@ function ReviewDialog({ answer, onClose, onDone }: { answer: AnswerRecord; onClo
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted-foreground">{t.answer}</span>
           <p dir="auto" className="rounded-md bg-sunken px-3 py-2.5 text-sm leading-6 whitespace-pre-wrap text-foreground">
-            {answer.answer || "–"}
+            {answer.answer || "-"}
           </p>
         </div>
         <div>
@@ -88,7 +88,7 @@ function ReviewDialog({ answer, onClose, onDone }: { answer: AnswerRecord; onClo
         {wrong && (
           <>
             <Field id="rv-failure" label={t.failureType} className="max-w-xs">
-              <Select id="rv-failure" value={failure} onValueChange={setFailure} placeholder="–" options={FAILURES.map((f) => ({ value: f, label: t[`failure_${f}`] }))} />
+              <Select id="rv-failure" value={failure} onValueChange={setFailure} placeholder="-" options={FAILURES.map((f) => ({ value: f, label: t[`failure_${f}`] }))} />
             </Field>
             <Field id="rv-corrected" label={t.correctedAnswer}>
               <Textarea id="rv-corrected" dir="auto" value={corrected} maxLength={8000} onChange={(e) => setCorrected(e.target.value)} />

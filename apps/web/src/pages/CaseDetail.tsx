@@ -293,7 +293,7 @@ function DecisionForm({
               id="new-outcome"
               value={newOutcome}
               onValueChange={setNewOutcome}
-              placeholder="–"
+              placeholder="-"
               options={OUTCOMES.filter((o) => o !== pending.outcome).map((o) => ({ value: o, label: t[o] }))}
             />
           </Field>

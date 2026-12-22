@@ -8,12 +8,12 @@ Values are means with 95% bootstrap confidence intervals (1,000 resamples). Grou
 
 | Metric | Result |
 |---|---|
-| Hit@5 (a gold source in the top 5) | 0.999 (0.996–1.000) |
-| Hit@1 | 0.769 (0.743–0.794) |
-| MRR | 0.858 (0.841–0.874) |
-| nDCG@10 | 0.894 (0.881–0.906) |
-| Context recall (every gold source reaches the model) | 0.994 (0.989–0.998) |
-| Answer present in the model's context | 0.993 (0.988–0.997) |
+| Hit@5 (a gold source in the top 5) | 0.999 (0.996-1.000) |
+| Hit@1 | 0.769 (0.743-0.794) |
+| MRR | 0.858 (0.841-0.874) |
+| nDCG@10 | 0.894 (0.881-0.906) |
+| Context recall (every gold source reaches the model) | 0.994 (0.989-0.998) |
+| Answer present in the model's context | 0.993 (0.988-0.997) |
 | Oracle extractive EM / F1 (ceiling, not a system score) | 0.924 / 0.966 |
 | Jurisdiction detection | 100.0% |
 | End-to-end: answers citing ≥1 source / citations valid | 100.0% / 100.0% |
@@ -106,9 +106,9 @@ Paired bootstrap p-values on MRR (H1: first config better):
 
 | Metric | All | Test split |
 |---|---|---|
-| context_recall | 0.994 (0.989–0.998) | 0.993 (0.985–0.999) |
-| context_precision | 0.211 (0.206–0.215) | 0.212 (0.206–0.217) |
-| answer_in_context | 0.993 (0.988–0.997) | 0.991 (0.985–0.996) |
+| context_recall | 0.994 (0.989-0.998) | 0.993 (0.985-0.999) |
+| context_precision | 0.211 (0.206-0.215) | 0.212 (0.206-0.217) |
+| answer_in_context | 0.993 (0.988-0.997) | 0.991 (0.985-0.996) |
 
 | Question type | n | Context recall | Answer in context |
 |---|---|---|---|
@@ -117,16 +117,16 @@ Paired bootstrap p-values on MRR (H1: first config better):
 | single_country_fact | 700 | 1.000 | 1.000 |
 | superseded_or_correction_rag | 27 | 1.000 | 1.000 |
 
-Context precision is low by construction: the model gets 6 passages and most questions have one gold source (max ≈ 0.17–0.33).
+Context precision is low by construction: the model gets 6 passages and most questions have one gold source (max ≈ 0.17-0.33).
 
 ## 4. Answer quality
 
 | Metric | Oracle extractive upper bound |
 |---|---|
-| em | 0.924 (0.909–0.940) |
-| f1 | 0.966 (0.958–0.973) |
-| rouge_l | 0.965 (0.957–0.972) |
-| contains | 0.925 (0.909–0.941) |
+| em | 0.924 (0.909-0.940) |
+| f1 | 0.966 (0.958-0.973) |
+| rouge_l | 0.965 (0.957-0.972) |
+| contains | 0.925 (0.909-0.941) |
 
 The oracle picks the context line closest to the reference, so it is the best any extractive reader could do with this context: a ceiling, not a model score. Model answer EM/F1/ROUGE-L and LLM-judge faithfulness run with `--live` against the deployed models.
 
@@ -144,12 +144,12 @@ Models: offline fakes (pipeline mechanics, not model quality).
 | Metric | Value |
 |---|---|
 | Outcomes | {'answered': 1000} |
-| cites | 1.000 (1.000–1.000) |
-| citation_valid | 1.000 (1.000–1.000) |
-| citation_recall | 0.835 (0.814–0.856) |
-| disposition_leak | 0.000 (0.000–0.000) |
-| model_calls | 2.000 (2.000–2.000) |
-| input_tokens | 4436.218 (4375.507–4491.359) |
+| cites | 1.000 (1.000-1.000) |
+| citation_valid | 1.000 (1.000-1.000) |
+| citation_recall | 0.835 (0.814-0.856) |
+| disposition_leak | 0.000 (0.000-0.000) |
+| model_calls | 2.000 (2.000-2.000) |
+| input_tokens | 4436.218 (4375.507-4491.359) |
 | Latency p50 / p95 | 74.91 / 92.98 ms |
 | First token p50 / p95 | 72.51 / 90.27 ms |
 | Guardrail decisions | {'pii:allow': 1000, 'prompt_shield:allow': 1000, 'citations:allow': 1000} |

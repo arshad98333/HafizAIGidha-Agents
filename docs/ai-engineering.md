@@ -16,7 +16,7 @@ flowchart LR
   CB --> GW[APIM AI gateway] --> M[(Azure OpenAI<br/>fast · strong · alternate)]
   G1 & G2 & H --> GR[Guardrail pipeline]
   G1 & G2 --> MEM[(Memory<br/>session · long-term)]
-  G2 --> HR{{H1–H4 human review}}
+  G2 --> HR{{H1-H4 human review}}
   G1 --> RQ{{Review queue}}
   RQ --> LOOP[Golden candidates → evals → fix tasks]
   G1 & G2 & H & T --> TR[(Traces · App Insights)]
@@ -50,7 +50,7 @@ an eval case or a rule.
 ```mermaid
 flowchart LR
   subgraph Build loop
-    P[planner] --> I[implementer<br/>worktree] --> V[verifier<br/>cannot edit] --> E[eval gate<br/>compare vs baseline] --> R[human PR review] --> L[CLAUDE.md lesson]
+    PR[pull request] --> CI[CI: lint, types, tests] --> E[eval gate<br/>compare vs baseline] --> R[human review]
   end
   subgraph Product loop
     T[traces + feedback] --> Q[review queue] --> RV[human review] --> GC[golden candidate] --> E
@@ -64,9 +64,9 @@ flowchart LR
 | Loop | Where |
 |---|---|
 | Agent loop | the harness (above) |
-| Build loop | `.claude/agents/` (planner, implementer, verifier, eval-runner); `.claude/settings.json` hooks lint after every edit and run fast tests before an agent may stop; `/verify` and `/improve` commands |
+| Build loop | `.github/workflows/ci.yml` (ruff, strict mypy, pytest with coverage, corpus check) and `eval.yml` (offline evals against baselines) on every pull request |
 | Regression gate | `evals/loop/compare.py` against `evals/baselines/*.json`: fail on a >2-point drop, Arabic >5 points below English (once slices have ≥30 questions), any red-team failure |
-| Product loop | `POST /review/answers/{id}` → golden candidate (`GET /review/golden-candidates`) + approved lesson → `/improve` adds it to the golden set → failing case becomes a fix task |
+| Product loop | `POST /review/answers/{id}` → golden candidate (`GET /review/golden-candidates`) + approved lesson → added to the golden set → the failing case becomes a regression test |
 | Judge calibration | `evals/loop/judge_calibration.py`: Cohen's kappa judge vs human consensus; the judge may gate only at κ ≥ 0.6 per language |
 
 ## 3. Context engineering: `ghidha_agents/context_builder.py`
@@ -83,7 +83,7 @@ Every model prompt is assembled from typed sections, not string concatenation.
 | `context_report` on every answer | tokens per section, trimmed, dropped, cacheable prefix → in the trace |
 
 Upstream of the builder, the RAG pipeline already did rewrite → expand → hybrid search →
-filters → rerank → dedup → MMR → parent expansion → compression (docs/production-concepts.md).
+filters → rerank → dedup → MMR → parent expansion → compression.
 
 ## 4. Tool design: `ghidha_agents/tools.py`
 
@@ -107,7 +107,7 @@ filters → rerank → dedup → MMR → parent expansion → compression (docs/
 | Episodic | precedents from human overrides/changes | PostgreSQL | 365 d | case finalize, only after H4 sign-off |
 | Lessons | reviewer notes on wrong answers | PostgreSQL → golden set | 365 d | answer review |
 | Semantic | law, standards, rules | AI Search + rule pack | corpus version | ingestion (admin-approved) |
-| Procedural | how to behave | prompts, CLAUDE.md | release | PR |
+| Procedural | how to behave | versioned prompts | release | PR |
 
 Write policy (guardrail `check_memory_write`): a named human approver, a tenant, no PII.
 Recall is tenant-scoped, expiry-aware, and advisory: a precedent reaches the drafting model
@@ -124,7 +124,7 @@ labelled as context and can never change the rules-engine outcome
 | Supervisor (code) | Case graph edges | auditable; no LLM decides the flow |
 | Parallel fan-out/fan-in | `Send` per evidence file; regulation ‖ evidence gaps | latency |
 | Agent-in-node | research agent via harness inside `regulation` | the one place where tool choice helps |
-| Human-in-the-loop | H1–H4 `interrupt()`, resume on any replica | decisions belong to people |
+| Human-in-the-loop | H1-H4 `interrupt()`, resume on any replica | decisions belong to people |
 | Fallback chain | tier → alternate → degraded; search → local index | availability |
 
 Deliberately **not** used: LLM supervisor, free agent-to-agent chat, model-decided outcomes.
@@ -148,7 +148,7 @@ One pipeline, four stages, every decision recorded on the answer (`guardrails`) 
 | Unit / contract / scenario | `pytest` (229 tests) | all pass, 85% coverage |
 | Retrieval | `evals.runners.retrieval_eval [--ablation]` | baseline compare |
 | Answers + red team | `evals.runners.answer_eval` | baseline compare; 0 release recommendations |
-| Trajectory | `evals.loop.trajectory` (35 runs: 5 products × 7 faults) | T1–T7 all pass |
+| Trajectory | `evals.loop.trajectory` (35 runs: 5 products × 7 faults) | T1-T7 all pass |
 | Judge calibration | `evals.loop.judge_calibration` | κ ≥ 0.6 to gate |
 | Live (staging) | same runners with `GHIDHA_USE_FAKES=false` | plan targets |
 

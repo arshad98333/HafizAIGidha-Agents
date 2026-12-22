@@ -123,7 +123,7 @@ export function TemperatureChart({ readings, min, max }: { readings: Reading[]; 
             className="pointer-events-none absolute top-1 rounded-md border border-border bg-panel px-2 py-1 text-xs shadow-popover"
             style={{ left: `${(model.x(h.t) / W) * 100}%`, transform: `translateX(${model.x(h.t) > W * 0.7 ? "-105%" : "8px"})` }}
           >
-            <div className="font-medium text-foreground">{h.v === null ? "–" : `${formatNumber(h.v, 1)} °C`}</div>
+            <div className="font-medium text-foreground">{h.v === null ? "-" : `${formatNumber(h.v, 1)} °C`}</div>
             <div className="text-subtle-foreground">
               {wall(h.t, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, lang === "ar" ? "ar-AE-u-nu-latn" : "en-GB")}
             </div>

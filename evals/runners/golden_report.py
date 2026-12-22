@@ -14,11 +14,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE = "evals/evidence/20261221T233610-golden.json"  # the committed run behind ACHIEVEMENTS.md
+EVIDENCE = "evals/evidence/20261221T233610-golden.json"  # the committed run behind the README benchmarks
 
 
 def ci(x: dict[str, Any]) -> str:
-    return f"{x['mean']:.3f} ({x['ci95'][0]:.3f}–{x['ci95'][1]:.3f})"
+    return f"{x['mean']:.3f} ({x['ci95'][0]:.3f}-{x['ci95'][1]:.3f})"
 
 
 def pct(x: float) -> str:
@@ -113,7 +113,7 @@ def render(r: dict[str, Any]) -> str:
         a(f"| {g} | {v['n']} | {v['context_recall']:.3f} | {v['answer_in_context']:.3f} |")
     a(
         "\nContext precision is low by construction: the model gets 6 passages and most questions have "
-        "one gold source (max ≈ 0.17–0.33).\n"
+        "one gold source (max ≈ 0.17-0.33).\n"
     )
 
     a("## 4. Answer quality\n")

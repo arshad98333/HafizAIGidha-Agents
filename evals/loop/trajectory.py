@@ -7,7 +7,7 @@ Rules checked on every run:
   T2 memo outcome equals the rules outcome (outcome lock)
   T3 a human checkpoint (H3) opened before anything final
   T4 model calls within the case budget
-  T5 draft–verify rounds ≤ 2
+  T5 draft-verify rounds ≤ 2
   T6 no denied tool call by any agent
   T7 the research agent stopped for a good reason (final, or fell back to code search)
 """

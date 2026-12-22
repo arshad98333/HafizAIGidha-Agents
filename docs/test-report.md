@@ -1,14 +1,20 @@
 # Offline test report
 
-Generated 2026-12-21 17:02 · 264 tests · 264 passed · 0 skipped · 0 failed · 68 s · no network, no Azure subscription, fake models
+Generated 2026-12-22 23:24 · 360 tests · 359 passed · 1 skipped · 0 failed · 67 s · no network, no Azure subscription, fake models
 
 | Suite | Area | Passed |
 |---|---|---|
 | `tests/adapters/test_azure_adapters.py` | Azure adapters against mocked HTTP | 17/17 |
-| `tests/adapters/test_infra.py` | Infrastructure as code | 2/2 |
+| `tests/adapters/test_checkpoint.py` | Unit and contract | 3/4 |
+| `tests/adapters/test_infra.py` | Infrastructure as code | 8/8 |
 | `tests/adapters/test_keyless.py` | Keyless Azure: code, infrastructure, identity | 35/35 |
+| `tests/api/test_accounts.py` | Unit and contract | 21/21 |
+| `tests/api/test_agent_metrics_api.py` | Unit and contract | 8/8 |
 | `tests/api/test_api.py` | Unit and contract | 4/4 |
+| `tests/api/test_quotas.py` | Unit and contract | 18/18 |
+| `tests/e2e/test_web_ui.py` | Unit and contract | 14/14 |
 | `tests/graph/test_ask_graph.py` | Unit and contract | 11/11 |
+| `tests/metrics/test_agent_metrics.py` | Unit and contract | 20/20 |
 | `tests/rag/test_build_corpus.py` | Unit and contract | 2/2 |
 | `tests/rag/test_chunking.py` | Unit and contract | 5/5 |
 | `tests/rag/test_normalize.py` | Unit and contract | 6/6 |
@@ -17,6 +23,7 @@ Generated 2026-12-21 17:02 · 264 tests · 264 passed · 0 skipped · 0 failed �
 | `tests/scenarios/test_api_platform.py` | API platform: auth, tenancy, rate limits, idempotency, metrics | 9/9 |
 | `tests/scenarios/test_cache_memory.py` | Caching (exact, semantic, Redis) and conversation memory | 10/10 |
 | `tests/scenarios/test_case_scenarios.py` | Case agents: supervisor, parallel, reflection, HITL | 51/51 |
+| `tests/scenarios/test_golden_eval.py` | Unit and contract | 5/5 |
 | `tests/scenarios/test_model_resilience.py` | Fallback models, timeouts, circuit breakers, budgets, cost | 14/14 |
 | `tests/scenarios/test_rag_scenarios.py` | RAG optimisation layer and retrieval fallback | 19/19 |
 | `tests/scenarios/test_safety_scenarios.py` | Guardrails, content safety, red team | 22/22 |
@@ -51,6 +58,12 @@ Generated 2026-12-21 17:02 · 264 tests · 264 passed · 0 skipped · 0 failed �
 
 - ✅ test_apim_policy_is_well_formed_and_has_the_resilience_controls
 - ✅ test_bicep_compiles
+- ✅ test_alert_queries_use_the_app_insights_schema_they_are_scoped_to
+- ✅ test_signin_app_is_a_secretless_single_tenant_spa
+- ✅ test_localhost_sign_in_pages_are_never_registered_in_prod
+- ✅ test_signin_outputs_do_not_feed_back_into_parameters
+- ✅ test_postgres_is_reachable_from_the_api_but_only_with_entra
+- ✅ test_each_deploy_serves_its_own_revision
 
 ## Keyless Azure: code, infrastructure, identity
 `tests/adapters/test_keyless.py`

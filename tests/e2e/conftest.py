@@ -46,6 +46,9 @@ def _serve(extra_env: dict[str, str]) -> Iterator[str]:
         "GHIDHA_EXACT_CACHE_ENABLED": "false",
         "GHIDHA_CORPUS_DIR": str(ROOT / "corpus"),
         "GHIDHA_WEB_DIST_DIR": str(ROOT / "apps/web/dist"),
+        # the shipped defaults, whatever the calling shell exports (the eval runners raise them)
+        "GHIDHA_TOKEN_LIMIT_DAILY": "250000",
+        "GHIDHA_TOKEN_LIMIT_MONTHLY": "5000000",
         **extra_env,
     }
     proc = subprocess.Popen(

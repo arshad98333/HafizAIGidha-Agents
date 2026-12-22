@@ -33,7 +33,7 @@ repository, deployment, data, identity, release cycle and on-call.
   regulatory web tools without taking on the whole compliance app.
 - **Failure isolation.** If `ghidha-mcp` is down, HAFIZAL-GHIDHA keeps working from its corpus.
 
-Both projects keep the rules in GHIDHA's `CLAUDE.md`: models never decide, cite only supplied
+Both projects keep GHIDHA's architecture rules: models never decide, cite only supplied
 keys, untrusted text is fenced, memory and corpus writes need a human approver, and Azure stays
 keyless (the one third-party secret, the Firecrawl key, lives in Key Vault behind a managed
 identity).
@@ -120,7 +120,7 @@ class McpWebSource:
     Pins tool versions; maps tool errors to WebUnavailable so the graph degrades safely."""
 ```
 
-Fallback (CLAUDE.md: every external dependency has a fallback and a test): if ghidha-mcp is down,
+Fallback (rule: every external dependency has a fallback and a test): if ghidha-mcp is down,
 slow or over budget, `McpWebSource` raises `WebUnavailable`, the `live_check` node is skipped and
 the answer says live checking was unavailable.
 
@@ -313,7 +313,7 @@ open-source Firecrawl can run as a Container App in UAE North behind the same ad
 ```
 HafizAIGidha-MCP/
   pyproject.toml              # Python 3.12, uv; mcp SDK pinned to a 2026-07-28 release
-  CLAUDE.md                   # its own rules: allowlist-only, never write GHIDHA data, fence pages
+  RULES.md                    # its own rules: allowlist-only, never write GHIDHA data, fence pages
   config/allowlist.yaml       # hosts, tiers, jurisdictions, watched paths
   contracts/
     corpus-candidate.v1.json  # webhook body sent to GHIDHA (JSON Schema)
@@ -442,4 +442,4 @@ recent-change set against the live API with a small credit budget.
 - MCP authorization (OAuth 2.1, Protected Resource Metadata): https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
 - Firecrawl API v2: https://docs.firecrawl.dev/api-reference/v2-introduction
 - Firecrawl scrape options: https://docs.firecrawl.dev/api-reference/endpoint/scrape
-- GHIDHA project rules: `CLAUDE.md`; ADRs 0004, 0005, 0009, 0011, 0012; `docs/production-concepts.md`
+- GHIDHA project rules: ADRs 0004, 0005, 0009, 0011, 0012
