@@ -61,7 +61,9 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
   properties: {
     managedEnvironmentId: cae.id
     configuration: {
-      activeRevisionsMode: 'Multiple' // 0% revision, smoke test, then 10/50/100 traffic shift
+      // Single: a new revision takes all traffic once its probes pass, and the old one retires.
+      // (Multiple with no traffic block pinned traffic to the first, placeholder revision.)
+      activeRevisionsMode: 'Single'
       ingress: {
         external: true
         targetPort: 8000
@@ -80,6 +82,8 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
           { name: 'GHIDHA_ENTRA_AUTHORITY', value: signInAuthority }
         ])
         probes: [
+          // Startup can take a while (PostgreSQL pool, corpus load): up to 2 minutes before liveness counts.
+          { type: 'Startup', httpGet: { path: '/health', port: 8000 }, periodSeconds: 5, failureThreshold: 24 }
           { type: 'Liveness', httpGet: { path: '/health', port: 8000 }, periodSeconds: 10 }
           { type: 'Readiness', httpGet: { path: '/ready', port: 8000 }, periodSeconds: 5 }
         ]

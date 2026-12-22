@@ -98,3 +98,11 @@ def test_postgres_is_reachable_from_the_api_but_only_with_entra():
     assert "startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0'" in bicep  # Azure services only
     assert "255.255.255.255" not in bicep
     assert "passwordAuth: 'Disabled'" in bicep
+
+
+def test_each_deploy_serves_its_own_revision():
+    # Multiple-revision mode with no traffic rules kept 100% of traffic on the first revision,
+    # the placeholder image, so deployed code never received a request.
+    bicep = _infra("modules/containerapps.bicep")
+    assert "activeRevisionsMode: 'Single'" in bicep
+    assert "type: 'Startup'" in bicep  # slow start is not killed by the liveness probe
