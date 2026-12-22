@@ -89,3 +89,12 @@ def test_signin_outputs_do_not_feed_back_into_parameters():
 def test_graph_extension_is_pinned():
     config = _infra("bicepconfig.json")
     assert "br:mcr.microsoft.com/bicep/extensions/microsoftgraph/v1.0:1.0.0" in config
+
+
+def test_postgres_is_reachable_from_the_api_but_only_with_entra():
+    # A public server with no firewall rule refused the API's connections and it never started.
+    bicep = _infra("modules/postgres.bicep")
+    assert "flexibleServers/firewallRules" in bicep
+    assert "startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0'" in bicep  # Azure services only
+    assert "255.255.255.255" not in bicep
+    assert "passwordAuth: 'Disabled'" in bicep

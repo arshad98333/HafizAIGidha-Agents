@@ -18,7 +18,17 @@ resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
     backup: { backupRetentionDays: 35, geoRedundantBackup: 'Disabled' }
     highAvailability: { mode: highAvailability ? 'ZoneRedundant' : 'Disabled' }
     authConfig: { activeDirectoryAuth: 'Enabled', passwordAuth: 'Disabled', tenantId: tenant().tenantId }
+    network: { publicNetworkAccess: 'Enabled' } // private endpoint with VNet-integrated Container Apps in Phase 4
   }
+}
+
+// Public access with no firewall rule refuses every connection, the API's included. The API runs
+// in a Container Apps environment without a VNet, so its outbound address is an Azure address:
+// allow Azure services. Sign-in still needs an Entra token for a principal admitted to the server.
+resource allowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2024-08-01' = {
+  parent: pg
+  name: 'AllowAllAzureServicesAndResourcesWithinAzureIps'
+  properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
 }
 
 resource admin 'Microsoft.DBforPostgreSQL/flexibleServers/administrators@2024-08-01' = {
