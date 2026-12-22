@@ -1,4 +1,4 @@
-import { Languages } from "lucide-react";
+import { Languages, UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Brand } from "@/components/AppShell";
 import { Notice } from "@/components/common";
@@ -20,13 +20,26 @@ function MicrosoftMark() {
   );
 }
 
-function EntraButton({ clientId, authority, onError }: { clientId: string; authority: string; onError: (msg: string) => void }) {
+type EntraMode = "sign-in" | "sign-up";
+
+/** Microsoft's sign-in, or its sign-up page (External ID), in a popup; then our session. */
+function EntraButtons({
+  clientId,
+  authority,
+  signUp,
+  onError,
+}: {
+  clientId: string;
+  authority: string;
+  signUp: boolean;
+  onError: (msg: string) => void;
+}) {
   const { t } = useI18n();
   const { setMe } = useSession();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<EntraMode | null>(null);
 
-  const signIn = async () => {
-    setBusy(true);
+  const run = async (mode: EntraMode) => {
+    setBusy(mode);
     onError("");
     try {
       // Loaded on demand: MSAL is only needed on this page.
@@ -42,24 +55,41 @@ function EntraButton({ clientId, authority, onError }: { clientId: string; autho
         cache: { cacheLocation: "sessionStorage" },
       });
       await pca.initialize();
-      const result = await pca.loginPopup({ scopes: ["openid", "profile", "email"], prompt: "select_account" });
+      // "create" opens External ID's sign-up page; "select_account" lets people switch accounts.
+      const result = await pca.loginPopup({
+        scopes: ["openid", "profile", "email"],
+        prompt: mode === "sign-up" ? "create" : "select_account",
+      });
       setMe(await api.signInEntra(result.idToken));
     } catch (e) {
       const code = (e as { errorCode?: string }).errorCode;
       if (code === "user_cancelled") return;
       onError(code === "popup_window_error" || code === "empty_window_error" ? t.signInPopupBlocked : (e as Error).message);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <Button variant="secondary" loading={busy} onClick={() => void signIn()} className="h-10 w-full">
-        {!busy && <MicrosoftMark />}
+    <div className="flex flex-col gap-3">
+      <Button variant={signUp ? "primary" : "secondary"} loading={busy === "sign-in"} disabled={busy !== null} onClick={() => void run("sign-in")} className="h-10 w-full">
+        {busy !== "sign-in" && <MicrosoftMark />}
         {t.signInMicrosoft}
       </Button>
-      <p className="text-xs text-muted-foreground">{t.signInContinues}</p>
+      {signUp && (
+        <>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+            <span className="h-px flex-1 bg-border" aria-hidden />
+            {t.signUpOr}
+            <span className="h-px flex-1 bg-border" aria-hidden />
+          </div>
+          <Button variant="secondary" loading={busy === "sign-up"} disabled={busy !== null} onClick={() => void run("sign-up")} className="h-10 w-full">
+            <UserPlus aria-hidden />
+            {t.signUp}
+          </Button>
+        </>
+      )}
+      <p className="text-xs text-muted-foreground">{signUp ? t.signInContinuesSignUp : t.signInContinues}</p>
     </div>
   );
 }
@@ -119,12 +149,12 @@ export function SignIn() {
           <div className="flex flex-col gap-5 p-6">
             <div>
               <h1 className="text-lg font-semibold text-foreground">{t.signInTitle}</h1>
-              <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">{t.signInHelp}</p>
+              <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">{config?.sign_up ? t.signInHelpSignUp : t.signInHelp}</p>
             </div>
             {config === null ? (
               <div className="h-10 animate-pulse rounded-md bg-neutral-soft" />
             ) : config.entra ? (
-              <EntraButton clientId={config.entra.client_id} authority={config.entra.authority} onError={setError} />
+              <EntraButtons clientId={config.entra.client_id} authority={config.entra.authority} signUp={!!config.sign_up} onError={setError} />
             ) : (
               <Notice>{t.signInEntraMissing}</Notice>
             )}

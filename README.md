@@ -118,10 +118,12 @@ uv run playwright install chromium                 # once, for tests/e2e
 
 ## Sign-in and roles
 
-People sign in to the web UI with Microsoft Entra ID: a work account, or a Google account through
-Entra External ID. Entra proves who they are; the service decides what they may do
+People sign in to the web UI with Microsoft Entra ID: a work account, or with Entra External ID,
+an account they create themselves (email and password, or Google). Entra proves who they are; the service decides what they may do
 ([ADR 0011](docs/adr/0011-web-ui-entra-id-sign-in.md)). New users have no access until an admin
-grants a role. Emails in `GHIDHA_ADMIN_EMAILS` are always Admin. API clients keep using Entra ID
+grants a role, unless self sign-up gives new accounts a starting role (`GHIDHA_SIGNUP_DEFAULT_ROLES`).
+Emails in `GHIDHA_ADMIN_EMAILS` are always Admin. Every account has daily and monthly token limits
+that admins can change per person ([ADR 0012](docs/adr/0012-per-account-token-limits.md)). API clients keep using Entra ID
 bearer tokens with app roles ([ADR 0004](docs/adr/0004-identity-entra.md)).
 
 | Role | Can |

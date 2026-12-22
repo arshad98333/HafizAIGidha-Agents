@@ -8,13 +8,18 @@
     GET  /admin/roles          role catalogue                        (users:admin)
     GET  /admin/users          everyone who signed in or was invited (users:admin)
     POST /admin/users          invite an email with roles            (users:admin)
-    PUT  /admin/users/{email}  change roles or disable               (users:admin)
+    PUT  /admin/users/{email}  change roles, token limits, or disable  (users:admin)
 
 Entra ID proves who the user is (work accounts, or Google accounts federated through Entra
 External ID); this service decides what they may do. Roles live in the
 role store (a JSON document in Blob Storage, keyless), never in the token, so a change
 applies on the user's next request. Emails in GHIDHA_ADMIN_EMAILS are always Admin and
 cannot be demoted or disabled from the UI, so the service can never lock its owner out.
+
+Registration: with an Entra External ID authority people create their own account on Microsoft's
+sign-up page; the first time a new email signs in it gets GHIDHA_SIGNUP_DEFAULT_ROLES (empty =
+no access until an admin grants a role). Each account also carries optional token limits that
+override the defaults (quotas.py).
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ from ghidha_adapters.settings import Settings
 from pydantic import BaseModel, Field
 
 from .auth import ROLE_PERMISSIONS, SESSION_COOKIE, Principal, require, settings_dep
+from .quotas import Limits, Quotas
 
 log = logging.getLogger("ghidha.accounts")
 
@@ -60,6 +66,9 @@ class Account:
     created_at: float = field(default_factory=time.time)
     last_login_at: float | None = None
     updated_by: str | None = None
+    token_limit_daily: int | None = None  # None = the default from settings; 0 = no model use
+    token_limit_monthly: int | None = None
+    self_registered: bool = False  # created by its own first sign-in, not by an invite
 
 
 class AccountRejected(Exception):
@@ -74,9 +83,11 @@ class AccountStore:
     CONTAINER = "config"
     NAME = "rbac/accounts.json"
 
-    def __init__(self, objects: Any, admin_emails: set[str]) -> None:
+    def __init__(self, objects: Any, admin_emails: set[str], signup_roles: list[str] | None = None) -> None:
         self.objects = objects
         self.admin_emails = {normalise_email(e) for e in admin_emails if e.strip()}
+        self.signup_roles = sorted({r.strip() for r in signup_roles or [] if r.strip()})
+        self._check_roles(self.signup_roles)  # a typo in configuration fails at start-up, loudly
         self.accounts: dict[str, Account] = {}
         self._lock = asyncio.Lock()
         self.loaded_at: float | None = None
@@ -90,7 +101,10 @@ class AccountStore:
             if type(exc).__name__ in NOT_FOUND:
                 return {}
             raise
-        return {a["email"]: Account(**a) for a in raw.get("accounts", [])}
+        known = set(Account.__dataclass_fields__)
+        return {
+            a["email"]: Account(**{k: v for k, v in a.items() if k in known}) for a in raw.get("accounts", [])
+        }
 
     async def _reload(self) -> None:
         self.accounts = await self._read()
@@ -138,6 +152,15 @@ class AccountStore:
             roles.insert(0, ADMIN_ROLE)
         return roles
 
+    def limits_for(self, email: str, settings: Settings) -> Limits:
+        acct = self.get(email)
+        daily = acct.token_limit_daily if acct and acct.token_limit_daily is not None else None
+        monthly = acct.token_limit_monthly if acct and acct.token_limit_monthly is not None else None
+        return Limits(
+            daily=settings.token_limit_daily if daily is None else daily,
+            monthly=settings.token_limit_monthly if monthly is None else monthly,
+        )
+
     def view(self, acct: Account) -> dict[str, Any]:
         return {
             **asdict(acct),
@@ -149,7 +172,11 @@ class AccountStore:
         email = normalise_email(email)
         async with self._lock:
             await self._reload()
-            acct = self.accounts.get(email) or Account(email=email)
+            acct = self.accounts.get(email)
+            if acct is None:  # first sign-in of an account nobody invited: self-registration
+                acct = Account(
+                    email=email, roles=list(self.signup_roles), self_registered=True, updated_by="sign-up"
+                )
             if acct.disabled:
                 raise AccountRejected("account disabled")
             acct.name = name or acct.name
@@ -171,7 +198,14 @@ class AccountStore:
             await self._save()
             return acct
 
-    async def update(self, email: str, by: str, roles: list[str] | None, disabled: bool | None) -> Account:
+    async def update(
+        self,
+        email: str,
+        by: str,
+        roles: list[str] | None,
+        disabled: bool | None,
+        limits: dict[str, int | None] | None = None,
+    ) -> Account:
         email = normalise_email(email)
         async with self._lock:
             await self._reload()
@@ -193,6 +227,12 @@ class AccountStore:
                 if disabled and (self.is_config_admin(email) or email == normalise_email(by)):
                     raise AccountRejected("this account cannot be disabled here")
                 acct.disabled = disabled
+            for name, value in (limits or {}).items():
+                if name not in ("token_limit_daily", "token_limit_monthly"):
+                    raise AccountRejected(f"unknown limit: {name}")
+                if value is not None and value < 0:
+                    raise AccountRejected("a token limit cannot be negative")
+                setattr(acct, name, value)
             acct.updated_by = by
             await self._save()
             return acct
@@ -300,6 +340,9 @@ class Invite(BaseModel):
 class AccountUpdate(BaseModel):
     roles: list[str] | None = Field(default=None, max_length=10)
     disabled: bool | None = None
+    # Send null to go back to the default; leave the field out to keep the current value.
+    token_limit_daily: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    token_limit_monthly: int | None = Field(default=None, ge=0, le=10_000_000_000)
 
 
 def store_of(request: Request) -> AccountStore:
@@ -352,6 +395,8 @@ def build_router() -> APIRouter:
             if entra
             else None,
             "dev_sign_in": settings.env == "local",
+            # Self sign-up exists only on Entra External ID (ciamlogin.com) authorities.
+            "sign_up": bool(entra) and ".ciamlogin.com" in settings.entra_authority.lower(),
         }
 
     async def _sign_in(
@@ -432,13 +477,28 @@ def build_router() -> APIRouter:
     async def roles(_: Admin) -> list[dict[str, Any]]:
         return [{"id": r, "permissions": sorted(p)} for r, p in ROLE_PERMISSIONS.items()]
 
-    @router.get("/admin/users")
-    async def users(request: Request, _: Admin) -> list[dict[str, Any]]:
+    async def _admin_view(request: Request, settings: Settings, acct: Account) -> dict[str, Any]:
         store = store_of(request)
-        return [store.view(a) for a in sorted(store.accounts.values(), key=lambda a: a.email)]
+        quotas: Quotas = request.app.state.quotas
+        limits = store.limits_for(acct.email, settings)
+        return {
+            **store.view(acct),
+            "limits": {"daily": limits.daily, "monthly": limits.monthly},
+            "default_limits": {"daily": settings.token_limit_daily, "monthly": settings.token_limit_monthly},
+            "usage": await quotas.usage(acct.email, limits),
+        }
+
+    @router.get("/admin/users")
+    async def users(request: Request, settings: SettingsDep, _: Admin) -> list[dict[str, Any]]:
+        store = store_of(request)
+        await store.refresh()
+        return [
+            await _admin_view(request, settings, a)
+            for a in sorted(store.accounts.values(), key=lambda a: a.email)
+        ]
 
     @router.post("/admin/users", status_code=201)
-    async def invite(body: Invite, request: Request, admin: Admin) -> dict[str, Any]:
+    async def invite(body: Invite, request: Request, settings: SettingsDep, admin: Admin) -> dict[str, Any]:
         if not EMAIL_RE.match(body.email.strip()):
             raise HTTPException(422, "enter a valid email address")
         store = store_of(request)
@@ -446,17 +506,21 @@ def build_router() -> APIRouter:
             acct = await store.invite(body.email, body.roles, admin.subject)
         except AccountRejected as exc:
             raise HTTPException(409, str(exc)) from exc
-        return store.view(acct)
+        return await _admin_view(request, settings, acct)
 
     @router.put("/admin/users/{email}")
-    async def update(email: str, body: AccountUpdate, request: Request, admin: Admin) -> dict[str, Any]:
+    async def update(
+        email: str, body: AccountUpdate, request: Request, settings: SettingsDep, admin: Admin
+    ) -> dict[str, Any]:
         store = store_of(request)
+        fields = ("token_limit_daily", "token_limit_monthly")
+        limits: dict[str, int | None] = {k: getattr(body, k) for k in fields if k in body.model_fields_set}
         try:
-            acct = await store.update(email, admin.subject, body.roles, body.disabled)
+            acct = await store.update(email, admin.subject, body.roles, body.disabled, limits)
         except KeyError as exc:
             raise HTTPException(404, "account not found") from exc
         except AccountRejected as exc:
             raise HTTPException(409, str(exc)) from exc
-        return store.view(acct)
+        return await _admin_view(request, settings, acct)
 
     return router

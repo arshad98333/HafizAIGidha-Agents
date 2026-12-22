@@ -1,68 +1,141 @@
 <#
 .SYNOPSIS
-  Register the web UI in an Entra External ID tenant (Google sign-in) and point the app at it.
+  Turn on self sign-up: register the web UI in an Entra External ID tenant, create the
+  "sign up and sign in" user flow, and point the app at it.
 
-  Not needed for work accounts in the subscription's own tenant: `azd up` creates that
-  registration itself (infra/modules/signin-app.bicep).
+  Not needed for work accounts in the subscription's own tenant only: `azd up` creates that
+  registration itself (infra/modules/signin-app.bicep), but those users cannot register.
 
 .DESCRIPTION
-  Creates a single-page-application (SPA) registration with the sign-in redirect pages for local
-  development and the deployed Container App, asks for the openid, profile and email permissions
-  and the email claim, then stores the client ID and authority in the azd environment and .env.
+  In the external tenant this script:
+    1. checks it is an External ID tenant and finds its <sub>.ciamlogin.com name;
+    2. creates (or updates) a single-page-application registration: sign-in redirect pages for
+       local development and the deployed app, openid / profile / email, the email claim, and
+       tenant-wide consent so people see no consent prompt;
+    3. creates a user flow that lets people sign up with their email and a password (Microsoft
+       verifies the email with a one-time code) and links the app to it;
+    4. stores the client ID and authority in the azd environment and .env, and stops `azd up`
+       from creating the work-account registration (GHIDHA_CREATE_SIGNIN_APP=false).
+  Then run `azd up`. Google can be added to the same user flow later (docs/runbooks/entra-sign-in.md).
 
-  External ID tenant (adds Google sign-in): .\infra\scripts\setup-entra-signin.ps1 -TenantId <id> -CiamSubdomain <sub>
-  Google itself is then added in the Entra admin center (docs/runbooks/entra-sign-in.md).
-
-  Needs the Azure CLI, signed in as someone who may register applications in that tenant.
+  Usage: .\infra\scripts\setup-entra-signin.ps1 -TenantId <external-tenant-id>
+  Needs the Azure CLI, signed in as an administrator of the external tenant.
 #>
 param(
-  [string]$TenantId = "",
-  [string]$CiamSubdomain = "",      # External ID: <sub> of <sub>.ciamlogin.com
-  [string]$AppUrl = "",             # deployed API, e.g. https://ca-api-xxxx.uaenorth.azurecontainerapps.io
-  [string]$DisplayName = "Hafiz Al-Ghidha web"
+  [Parameter(Mandatory = $true)][string]$TenantId,
+  [string]$AppUrl = "",             # deployed app; read from the azd environment when empty
+  [string]$DisplayName = "Hafiz Al-Ghidha web",
+  [string]$FlowName = "Hafiz Al-Ghidha sign up and sign in"
 )
 $ErrorActionPreference = "Stop"
+$graph = "https://graph.microsoft.com/v1.0"
 
-if ($TenantId) { az login --tenant $TenantId --allow-no-subscriptions | Out-Null }
-$TenantId = (az account show --query tenantId -o tsv)
+function Invoke-Graph([string]$Method, [string]$Uri, $Body = $null) {
+  if ($null -eq $Body) { return (az rest --method $Method --uri $Uri | ConvertFrom-Json) }
+  $tmp = New-TemporaryFile
+  [IO.File]::WriteAllText($tmp, ($Body | ConvertTo-Json -Depth 12 -Compress))  # no byte-order mark
+  try { return (az rest --method $Method --uri $Uri --headers "Content-Type=application/json" --body "@$tmp" | ConvertFrom-Json) }
+  finally { Remove-Item $tmp }
+}
+
+Write-Host "Signing in to tenant $TenantId" -ForegroundColor Cyan
+az login --tenant $TenantId --allow-no-subscriptions | Out-Null
+if ($LASTEXITCODE) { throw "az login failed" }
+
+# 1. The tenant must be External ID (CIAM): only those let people create their own accounts.
+$org = (Invoke-Graph GET "$graph/organization?`$select=id,displayName,tenantType").value[0]
+if ($org.tenantType -ne "CIAM") {
+  throw "Tenant '$($org.displayName)' is a $($org.tenantType) tenant. Self sign-up needs an External ID tenant: create one in the Entra admin center (Manage tenants > Create > External)."
+}
+$initial = (Invoke-Graph GET "$graph/domains").value | Where-Object { $_.isInitial } | Select-Object -First 1
+$sub = $initial.id -replace '\.onmicrosoft\.com$', ''
+$authority = "https://$sub.ciamlogin.com/$TenantId/v2.0"
+Write-Host "External ID tenant '$($org.displayName)' ($sub.ciamlogin.com)" -ForegroundColor Green
+
+# 2. The SPA registration.
 if (-not $AppUrl -and (Get-Command azd -ErrorAction SilentlyContinue)) {
   $AppUrl = (azd env get-values 2>$null | Select-String '^GHIDHA_API_URL="?([^"]+)"?' | ForEach-Object { $_.Matches[0].Groups[1].Value })
 }
-
 $redirects = @("http://localhost:8000/app/auth-redirect.html", "http://localhost:5173/app/auth-redirect.html")
 if ($AppUrl) { $redirects += ($AppUrl.TrimEnd("/") + "/app/auth-redirect.html") }
 
-Write-Host "Registering '$DisplayName' in tenant $TenantId" -ForegroundColor Cyan
+$graphAppId = "00000003-0000-0000-c000-000000000000"
 $appId = az ad app list --display-name $DisplayName --query "[0].appId" -o tsv
 if (-not $appId) { $appId = az ad app create --display-name $DisplayName --sign-in-audience AzureADMyOrg --query appId -o tsv }
 $objectId = az ad app show --id $appId --query id -o tsv
-
-# SPA redirect pages, the email claim in ID tokens, and Microsoft Graph openid / profile / email.
-$graph = "00000003-0000-0000-c000-000000000000"
-$body = @{
+Invoke-Graph PATCH "$graph/applications/$objectId" @{
   spa = @{ redirectUris = $redirects }
   optionalClaims = @{ idToken = @(@{ name = "email"; essential = $false }) }
   requiredResourceAccess = @(@{
-    resourceAppId = $graph
+    resourceAppId = $graphAppId
     resourceAccess = @(
       @{ id = "37f7f235-527c-4136-accd-4a02d197296e"; type = "Scope" },  # openid
       @{ id = "14dad69e-099b-42c9-810b-d002981feec1"; type = "Scope" },  # profile
       @{ id = "64a6cdd6-aab1-4aaf-94b8-3cc8405e90d0"; type = "Scope" }   # email
     )
   })
-} | ConvertTo-Json -Depth 6 -Compress
-$tmp = New-TemporaryFile
-[IO.File]::WriteAllText($tmp, $body)  # no byte-order mark (Windows PowerShell 5 adds one with -Encoding utf8)
-az rest --method PATCH --uri "https://graph.microsoft.com/v1.0/applications/$objectId" --headers "Content-Type=application/json" --body "@$tmp" | Out-Null
-Remove-Item $tmp
+} | Out-Null
 az ad sp show --id $appId 2>$null | Out-Null; if ($LASTEXITCODE) { az ad sp create --id $appId | Out-Null }
 az ad app permission admin-consent --id $appId 2>$null | Out-Null
+Write-Host "App registration: $appId" -ForegroundColor Green
 
-$authority = if ($CiamSubdomain) { "https://$CiamSubdomain.ciamlogin.com/$TenantId/v2.0" } else { "https://login.microsoftonline.com/$TenantId/v2.0" }
+# 3. The sign-up and sign-in user flow (email + password), linked to the app.
+$flowReady = $false
+try {
+  $flows = (Invoke-Graph GET "$graph/identity/authenticationEventsFlows").value
+  $flow = $flows | Where-Object { $_.displayName -eq $FlowName } | Select-Object -First 1
+  if (-not $flow) {
+    $flow = Invoke-Graph POST "$graph/identity/authenticationEventsFlows" @{
+      "@odata.type" = "#microsoft.graph.externalUsersSelfServiceSignUpEventsFlow"
+      displayName = $FlowName
+      description = "People create their own Hafiz Al-Ghidha account with an email and a password."
+      onInteractiveAuthFlowStart = @{
+        "@odata.type" = "#microsoft.graph.onInteractiveAuthFlowStartExternalUsersSelfServiceSignUp"
+        isSignUpAllowed = $true
+      }
+      onAuthenticationMethodLoadStart = @{
+        "@odata.type" = "#microsoft.graph.onAuthenticationMethodLoadStartExternalUsersSelfServiceSignUp"
+        identityProviders = @(@{ id = "EmailPassword-OAUTH" })
+      }
+      onAttributeCollection = @{
+        "@odata.type" = "#microsoft.graph.onAttributeCollectionExternalUsersSelfServiceSignUp"
+        attributes = @(
+          @{ id = "email"; displayName = "Email Address"; description = "Email address of the user"; userFlowAttributeType = "builtIn"; dataType = "string" },
+          @{ id = "displayName"; displayName = "Display Name"; description = "Display Name of the User."; userFlowAttributeType = "builtIn"; dataType = "string" }
+        )
+        attributeCollectionPage = @{
+          views = @(@{
+            inputs = @(
+              @{ attribute = "email"; label = "Email Address"; inputType = "Text"; hidden = $true; editable = $false; writeToDirectory = $true; required = $true; validationRegEx = '^[^@\s]+@[^@\s]+\.[^@\s]+$' },
+              @{ attribute = "displayName"; label = "Display Name"; inputType = "text"; hidden = $false; editable = $true; writeToDirectory = $true; required = $true; validationRegEx = "^.*" }
+            )
+          })
+        }
+      }
+    }
+    Write-Host "Created user flow '$FlowName'" -ForegroundColor Green
+  }
+  $linked = (Invoke-Graph GET "$graph/identity/authenticationEventsFlows/$($flow.id)/conditions/applications/includeApplications").value
+  if (-not ($linked | Where-Object { $_.appId -eq $appId })) {
+    Invoke-Graph POST "$graph/identity/authenticationEventsFlows/$($flow.id)/conditions/applications/includeApplications" @{
+      "@odata.type" = "#microsoft.graph.authenticationConditionApplication"
+      appId = $appId
+    } | Out-Null
+  }
+  $flowReady = $true
+  Write-Host "User flow linked to the app" -ForegroundColor Green
+} catch {
+  Write-Host "`nCould not create the user flow automatically: $($_.Exception.Message)" -ForegroundColor Yellow
+  Write-Host "Create it in the Entra admin center (external tenant) instead:" -ForegroundColor Yellow
+  Write-Host "  External Identities > User flows > New user flow: name '$FlowName', Email with password,"
+  Write-Host "  collect Display Name. Then open it > Applications > Add application > '$DisplayName'."
+}
 
+# 4. Point the app at the external tenant.
 if (Get-Command azd -ErrorAction SilentlyContinue) {
   azd env set GHIDHA_ENTRA_SPA_CLIENT_ID $appId | Out-Null
   azd env set GHIDHA_ENTRA_AUTHORITY $authority | Out-Null
+  azd env set GHIDHA_CREATE_SIGNIN_APP false | Out-Null
 }
 $envFile = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) ".env"
 $lines = @(); if (Test-Path $envFile) { $lines = Get-Content $envFile | Where-Object { $_ -notmatch '^GHIDHA_ENTRA_(SPA_CLIENT_ID|AUTHORITY)=' } }
@@ -73,5 +146,5 @@ Write-Host "`nDone." -ForegroundColor Green
 Write-Host "  Client ID : $appId"
 Write-Host "  Authority : $authority"
 Write-Host "  Redirects : $($redirects -join ', ')"
-Write-Host "Saved to the azd environment and .env. Run 'azd up' (or restart run-local.cmd) to use it."
-if ($CiamSubdomain) { Write-Host "Next: add Google as an identity provider and a user flow (docs/runbooks/entra-sign-in.md)." }
+Write-Host "  User flow : $(if ($flowReady) { 'ready' } else { 'create it by hand (above)' })"
+Write-Host "Next: 'azd up' for Azure; restart run-local.cmd for local runs."

@@ -62,6 +62,13 @@ param entraAuthority string = ''
 @description('Comma-separated emails that are always Admin in the web UI.')
 param adminEmails string = ''
 
+@description('Roles a self-registered account gets on its first sign-in. Empty = wait for an admin.')
+param signupDefaultRoles string = 'Importer'
+
+@description('Default per-account token allowances (admins override per account). Strings: they become env values.')
+param tokenLimitDaily string = '250000'
+param tokenLimitMonthly string = '5000000'
+
 var token = toLower(uniqueString(subscription().id, environmentName, location))
 var tags = { 'azd-env-name': environmentName, app: 'ghidha-v2', stage: stage, 'data-residency': 'uae' }
 
@@ -198,6 +205,9 @@ module api 'modules/containerapps.bicep' = {
       { name: 'GHIDHA_ALTERNATE_ENABLED', value: 'false' }
       { name: 'GHIDHA_FIRST_TOKEN_TIMEOUT_S', value: '6' }
       { name: 'GHIDHA_ADMIN_EMAILS', value: adminEmails }
+      { name: 'GHIDHA_SIGNUP_DEFAULT_ROLES', value: signupDefaultRoles }
+      { name: 'GHIDHA_TOKEN_LIMIT_DAILY', value: tokenLimitDaily }
+      { name: 'GHIDHA_TOKEN_LIMIT_MONTHLY', value: tokenLimitMonthly }
     ]
   }
 }

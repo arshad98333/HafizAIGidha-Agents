@@ -9,6 +9,7 @@
     GET  /simulate/catalog    products the simulator and rules engine know
     GET  /review-queue        needs_review answers + cases waiting on a person
     GET  /ops/agent-metrics   TTFT, ITL, E2E per workflow, grounding, cost per success, user signals
+    GET  /me/usage            the caller's tokens used today and this month against their limits
     /auth/*, /admin/*         web UI sign-in and role management (accounts.py)
     GET  /app/*               the web UI (built from apps/web)
     POST /feedback            thumbs up/down
@@ -35,7 +36,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from ghidha_adapters.checkpoint import open_checkpointer
-from ghidha_adapters.factory import build_ask_deps, build_case_deps, build_object_store
+from ghidha_adapters.factory import build_ask_deps, build_case_deps, build_object_store, build_usage_counter
 from ghidha_adapters.settings import get_settings
 from ghidha_agents.ask_graph import AskDeps, build_ask_graph
 from ghidha_agents.case_graph import CaseDeps, OutcomeLocked, build_case_graph
@@ -51,8 +52,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .accounts import AccountStore, build_router, load_session_key
 from .agent_metrics_view import live_summary
-from .auth import Principal, require
+from .auth import Principal, current_principal, require
 from .platform import CorrelationMiddleware, Idempotency, Metrics, RateLimiter, correlation_id
+from .quotas import MemoryUsageCounter, Quotas, TokenLimitReached, current_account, meter
 
 log = logging.getLogger("ghidha.api")
 RECURSION_LIMIT = 40  # hard stop for any graph loop (infinite-loop guard)
@@ -167,13 +169,20 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_telemetry(settings.applicationinsights_connection_string)
+        app.state.metrics = Metrics()
+        app.state.quotas = Quotas(build_usage_counter(settings) or MemoryUsageCounter(), app.state.metrics)
         app.state.deps = deps or build_ask_deps(settings)
+        # Every model call is charged to the signed-in account that caused it (quotas.py).
+        app.state.deps.models = meter(app.state.deps.models, app.state.quotas)
         app.state.graph = build_ask_graph(app.state.deps)
         guardrails = app.state.deps.guardrails or GuardrailPipeline(
             app.state.deps.shield, app.state.deps.output_screen
         )
         app.state.memory = LongTermMemory(guardrails)  # production: PostgreSQL table, same methods
         app.state.case_deps = case_deps or build_case_deps(app.state.deps, settings, app.state.memory)
+        app.state.case_deps.models = meter(app.state.case_deps.models, app.state.quotas)
+        if app.state.case_deps.harness is not None:
+            app.state.case_deps.harness.models = meter(app.state.case_deps.harness.models, app.state.quotas)
         # Durable on PostgreSQL when GHIDHA_POSTGRES_HOST is set (keyless); memory otherwise.
         close_saver: Callable[[], Awaitable[None]] | None = None
         saver = checkpointer
@@ -184,10 +193,11 @@ def create_app(
         if close_saver is not None:  # durable store: rebuild the review-queue index after a restart
             app.state.store.cases.update(await rehydrate_case_index(saver))
         app.state.objects = build_object_store(settings)  # Blob Storage (keyless) or in-memory
-        app.state.accounts = AccountStore(app.state.objects, set(settings.admin_emails.split(",")))
+        app.state.accounts = AccountStore(
+            app.state.objects, set(settings.admin_emails.split(",")), settings.signup_default_roles.split(",")
+        )
         await app.state.accounts.load()
         app.state.session_key = await load_session_key(app.state.objects, settings.session_secret)
-        app.state.metrics = Metrics()
         app.state.limiter = RateLimiter(settings.rate_limit_per_minute, settings.rate_limit_burst)
         app.state.idempotency = Idempotency()
         app.state.ready = True
@@ -221,6 +231,22 @@ def create_app(
             getattr(exc, "headers", None),
         )
 
+    @app.exception_handler(TokenLimitReached)
+    async def token_limit(request: Request, exc: TokenLimitReached) -> JSONResponse:
+        retry = max(1, int(exc.period.resets_at - time.time()))
+        body = {
+            "error": {
+                "code": "token_limit",
+                "message": f"Your {exc.period.name} token allowance is used up.",
+                "period": exc.period.name,
+                "used": exc.used,
+                "limit": exc.limit,
+                "resets_at": exc.period.resets_at,
+                "correlation_id": correlation_id.get(),
+            }
+        }
+        return JSONResponse(body, status_code=429, headers={"Retry-After": str(retry)})
+
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
         log.exception("unhandled", extra={"correlation_id": correlation_id.get()})
@@ -237,6 +263,25 @@ def create_app(
             return principal
 
         return check
+
+    async def check_allowance(request: Request, principal: Principal) -> None:
+        """Before any model-calling work: raise TokenLimitReached if the account is out of tokens."""
+        limits = request.app.state.accounts.limits_for(principal.subject, settings)
+        await request.app.state.quotas.check(principal.subject, limits)
+
+    def with_allowance(permission: str):  # type: ignore[no-untyped-def]
+        rate_dep = Depends(rate_limited(permission))
+
+        async def check(request: Request, principal: Principal = rate_dep) -> Principal:
+            await check_allowance(request, principal)
+            return principal
+
+        return check
+
+    @app.get("/me/usage")
+    async def my_usage(request: Request, principal: Principal = Depends(current_principal)) -> dict[str, Any]:
+        limits = request.app.state.accounts.limits_for(principal.subject, settings)
+        return dict(await request.app.state.quotas.usage(principal.subject, limits))
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -255,7 +300,7 @@ def create_app(
 
     @app.post("/ask")
     async def ask(
-        body: AskRequest, request: Request, principal: Principal = Depends(rate_limited("ask"))
+        body: AskRequest, request: Request, principal: Principal = Depends(with_allowance("ask"))
     ) -> EventSourceResponse:
         request_id = str(uuid.uuid4())
         graph = request.app.state.graph
@@ -272,6 +317,7 @@ def create_app(
             request_context.set(
                 {"correlation_id": cid, "request_id": request_id, "tenant_id": principal.tenant_id}
             )
+            current_account.set(principal.subject)  # model calls in this answer are charged here
             try:
                 async for mode, chunk in graph.astream(
                     {
@@ -446,7 +492,7 @@ def create_app(
     async def create_case(
         body: CaseRequest,
         request: Request,
-        principal: Principal = Depends(rate_limited("case:own")),
+        principal: Principal = Depends(with_allowance("case:own")),
         idempotency_key: Annotated[str | None, Header(max_length=100)] = None,
     ) -> dict[str, Any]:
         prior = request.app.state.idempotency.get(principal.subject, idempotency_key)
@@ -466,6 +512,7 @@ def create_app(
             "created_at": time.time(),
         }
         request.app.state.idempotency.put(principal.subject, idempotency_key, case_id)
+        current_account.set(principal.subject)
         await request.app.state.case_graph.ainvoke(
             {
                 "case_id": case_id,
@@ -534,6 +581,8 @@ def create_app(
         pending = view["pending"] or {}
         if pending.get("checkpoint") != body.checkpoint:
             raise HTTPException(409, f"case is not waiting at {body.checkpoint}")
+        await check_allowance(request, principal)  # resuming drafts and verifies with models
+        current_account.set(principal.subject)
         payload = {**body.payload, "by": principal.subject}  # identity from the token, never the client
         request_context.set(
             {

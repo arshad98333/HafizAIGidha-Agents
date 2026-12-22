@@ -35,19 +35,53 @@ function RolePicker({ roles, value, onChange, locked }: { roles: RoleInfo[]; val
   );
 }
 
+/** "" = use the default (null); otherwise a whole, non-negative number of tokens. */
+function parseLimit(text: string): number | null | undefined {
+  const s = text.replace(/[\s,]/g, "");
+  if (s === "") return null;
+  return /^\d+$/.test(s) ? Number(s) : undefined;
+}
+
+function LimitField({ id, label, value, onChange, fallback }: { id: string; label: string; value: string; onChange: (v: string) => void; fallback: number }) {
+  const { t, formatNumber } = useI18n();
+  return (
+    <Field id={id} label={label} error={parseLimit(value) === undefined ? t.tokenLimitsHelp : null}>
+      <Input
+        id={id}
+        inputMode="numeric"
+        value={value}
+        placeholder={t.defaultLimit(formatNumber(fallback))}
+        onChange={(e) => onChange(e.target.value)}
+        className="ltr-island text-start tabular-nums"
+      />
+    </Field>
+  );
+}
+
 function EditDialog({ account, roles, onClose, onSaved }: { account: Account; roles: RoleInfo[]; onClose: () => void; onSaved: () => void }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const { me } = useSession();
   const [value, setValue] = useState<string[]>(account.roles);
   const [disabled, setDisabled] = useState(account.disabled);
+  const [daily, setDaily] = useState(account.token_limit_daily == null ? "" : String(account.token_limit_daily));
+  const [monthly, setMonthly] = useState(account.token_limit_monthly == null ? "" : String(account.token_limit_monthly));
   const [busy, setBusy] = useState(false);
+  const dailyLimit = parseLimit(daily);
+  const monthlyLimit = parseLimit(monthly);
+  const invalid = dailyLimit === undefined || monthlyLimit === undefined;
+
   const self = me?.email === account.email;
   const locked = account.config_admin || (self && account.roles.includes("Admin")) ? ["Admin"] : [];
 
   const save = async () => {
     setBusy(true);
     try {
-      await api.updateUser(account.email, { roles: value, ...(disabled !== account.disabled ? { disabled } : {}) });
+      await api.updateUser(account.email, {
+        roles: value,
+        ...(disabled !== account.disabled ? { disabled } : {}),
+        ...(dailyLimit !== (account.token_limit_daily ?? null) ? { token_limit_daily: dailyLimit } : {}),
+        ...(monthlyLimit !== (account.token_limit_monthly ?? null) ? { token_limit_monthly: monthlyLimit } : {}),
+      });
       toast.success(t.actionDone);
       onSaved();
     } catch (e) {
@@ -67,7 +101,7 @@ function EditDialog({ account, roles, onClose, onSaved }: { account: Account; ro
       footer={
         <>
           <Button onClick={onClose}>{t.cancel}</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>
+          <Button variant="primary" loading={busy} disabled={invalid} onClick={() => void save()}>
             {busy ? t.saving : t.save}
           </Button>
         </>
@@ -78,6 +112,17 @@ function EditDialog({ account, roles, onClose, onSaved }: { account: Account; ro
         <div>
           <p className="mb-1.5 text-[13px] font-medium text-foreground">{t.roles}</p>
           <RolePicker roles={roles} value={value} onChange={setValue} locked={locked} />
+        </div>
+        <div>
+          <p className="text-[13px] font-medium text-foreground">{t.tokenLimits}</p>
+          <p className="mb-2 text-xs text-muted-foreground">
+            {t.tokenLimitsHelp}
+            {account.usage && ` ${t.tokensToday}: ${t.usageOf(formatNumber(account.usage.daily.used), formatNumber(account.usage.daily.limit))}.`}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <LimitField id="limit-daily" label={t.dailyLimit} value={daily} onChange={setDaily} fallback={account.default_limits?.daily ?? 0} />
+            <LimitField id="limit-monthly" label={t.monthlyLimit} value={monthly} onChange={setMonthly} fallback={account.default_limits?.monthly ?? 0} />
+          </div>
         </div>
         {!account.config_admin && !self && (
           <div className="rounded-md border border-border px-3">
@@ -144,7 +189,7 @@ function InviteDialog({ roles, onClose, onSaved }: { roles: RoleInfo[]; onClose:
 }
 
 export function Users() {
-  const { t, role, formatDate } = useI18n();
+  const { t, role, formatDate, formatNumber } = useI18n();
   const users = useAsync(api.users);
   const roles = useAsync(api.roles);
   const [editing, setEditing] = useState<Account | null>(null);
@@ -181,6 +226,7 @@ export function Users() {
                 <tr>
                   <Th className="md:w-[40%]">{t.user}</Th>
                   <Th>{t.roles}</Th>
+                  <Th className="hidden xl:table-cell">{t.tokensToday}</Th>
                   <Th className="hidden lg:table-cell">{t.lastSignIn}</Th>
                   <Th className="hidden md:table-cell">{t.status}</Th>
                   <Th>
@@ -216,12 +262,15 @@ export function Users() {
                         )}
                       </div>
                     </Td>
+                    <Td className="hidden text-[13px] whitespace-nowrap text-muted-foreground tabular-nums xl:table-cell">
+                      {u.usage ? t.usageOf(formatNumber(u.usage.daily.used), formatNumber(u.usage.daily.limit)) : ""}
+                    </Td>
                     <Td className="hidden text-[13px] whitespace-nowrap text-muted-foreground lg:table-cell">{u.last_login_at ? formatDate(u.last_login_at) : t.never}</Td>
                     <Td className="hidden md:table-cell">
                       {u.disabled ? (
                         <Badge tone="danger">{t.disabled}</Badge>
                       ) : u.last_login_at ? (
-                        <Badge tone="success">{t.active}</Badge>
+                        <Badge tone="success">{u.self_registered ? t.selfRegistered : t.active}</Badge>
                       ) : (
                         <Badge>{t.invited}</Badge>
                       )}

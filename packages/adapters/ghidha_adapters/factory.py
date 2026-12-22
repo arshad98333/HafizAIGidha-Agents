@@ -4,6 +4,7 @@ backs which port. With `use_fakes` everything runs offline with the same graph c
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from ghidha_agents.ask_graph import AskDeps
 from ghidha_agents.cache import InMemoryCache, SemanticCache
@@ -97,22 +98,36 @@ def build_cache(settings: Settings) -> Cache | None:
     if not settings.exact_cache_enabled:
         return None
     if settings.redis_host and not settings.use_fakes:
-        import redis.asyncio as redis
-
-        from .identity import EntraRedisCredentials
         from .redis_cache import RedisCache
 
-        client = redis.Redis(
-            host=settings.redis_host,
-            port=settings.redis_port,
-            ssl=True,
-            credential_provider=EntraRedisCredentials(settings.redis_principal_id),  # no access key
-            health_check_interval=30,
-            socket_timeout=2,
-            retry_on_timeout=True,
-        )
-        return RedisCache(client)
+        return RedisCache(redis_client(settings))
     return InMemoryCache()
+
+
+def redis_client(settings: Settings) -> Any:
+    """Azure Managed Redis with Entra ID (access keys are disabled on the server)."""
+    import redis.asyncio as redis
+
+    from .identity import EntraRedisCredentials
+
+    return redis.Redis(
+        host=settings.redis_host,
+        port=settings.redis_port,
+        ssl=True,
+        credential_provider=EntraRedisCredentials(settings.redis_principal_id),  # no access key
+        health_check_interval=30,
+        socket_timeout=2,
+        retry_on_timeout=True,
+    )
+
+
+def build_usage_counter(settings: Settings) -> Any | None:
+    """Shared token-usage counters (Redis) for per-account limits; None = keep them in memory."""
+    if settings.redis_host and not settings.use_fakes:
+        from .redis_usage import RedisUsageCounter
+
+        return RedisUsageCounter(redis_client(settings))
+    return None
 
 
 def build_object_store(settings: Settings) -> ObjectStore:

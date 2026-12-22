@@ -95,6 +95,23 @@ def entra_server() -> Iterator[str]:
     )
 
 
+@pytest.fixture(scope="session")
+def work_server() -> Iterator[str]:
+    """A workforce tenant: work accounts only, so no self sign-up."""
+    yield from _serve(
+        {
+            "GHIDHA_ENTRA_SPA_CLIENT_ID": "11111111-2222-3333-4444-555555555555",
+            "GHIDHA_ENTRA_AUTHORITY": "https://login.microsoftonline.com/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/v2.0",
+        }
+    )
+
+
+@pytest.fixture(scope="session")
+def limited_server() -> Iterator[str]:
+    """A one-token daily allowance: the first answer runs, the next is refused."""
+    yield from _serve({"GHIDHA_TOKEN_LIMIT_DAILY": "1"})
+
+
 @pytest.fixture(scope="module")  # not session: sync Playwright holds an event loop that would
 def browser():  # break every asyncio test that runs after the browser tests
     chrome = os.environ.get("GHIDHA_E2E_CHROME") or (

@@ -10,7 +10,15 @@ export type Me = {
   method: string;
 };
 
-export type AuthConfig = { entra: { client_id: string; authority: string } | null; dev_sign_in: boolean };
+export type AuthConfig = {
+  entra: { client_id: string; authority: string } | null;
+  dev_sign_in: boolean;
+  /** Entra External ID: people can create their own account. */
+  sign_up?: boolean;
+};
+
+export type UsagePeriod = { used: number; limit: number; remaining: number; resets_at: number };
+export type Usage = { daily: UsagePeriod; monthly: UsagePeriod };
 
 export type Passage = { key: string; title: string; url?: string | null };
 
@@ -154,6 +162,20 @@ export type Account = {
   last_login_at: number | null;
   updated_by: string | null;
   config_admin: boolean;
+  self_registered?: boolean;
+  /** The account's own overrides; null = the default. */
+  token_limit_daily?: number | null;
+  token_limit_monthly?: number | null;
+  /** The limits in force (override or default) and this period's usage. */
+  limits?: { daily: number; monthly: number };
+  default_limits?: { daily: number; monthly: number };
+  usage?: Usage;
+};
+export type AccountUpdate = {
+  roles?: string[];
+  disabled?: boolean;
+  token_limit_daily?: number | null;
+  token_limit_monthly?: number | null;
 };
 export type RoleInfo = { id: string; permissions: string[] };
 
@@ -166,11 +188,14 @@ export class ApiError extends Error {
   status: number;
   code: string;
   correlationId?: string;
-  constructor(status: number, code: string, message: string, correlationId?: string) {
+  /** Extra fields of the error body, e.g. period and resets_at for token_limit. */
+  details: Record<string, unknown>;
+  constructor(status: number, code: string, message: string, correlationId?: string, details: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.code = code;
     this.correlationId = correlationId;
+    this.details = details;
   }
 }
 
@@ -183,7 +208,7 @@ async function toError(res: Response): Promise<ApiError> {
   try {
     const body = await res.json();
     const e = body?.error ?? {};
-    return new ApiError(res.status, e.code ?? "error", e.message ?? res.statusText, e.correlation_id);
+    return new ApiError(res.status, e.code ?? "error", e.message ?? res.statusText, e.correlation_id, e);
   } catch {
     return new ApiError(res.status, "error", res.statusText);
   }
@@ -211,6 +236,7 @@ export const api = {
   signInEntra: (id_token: string) => request<Me>("POST", "/auth/entra", { id_token }),
   signInDev: (email: string, name: string) => request<Me>("POST", "/auth/dev", { email, name }),
   signOut: () => request<void>("POST", "/auth/logout"),
+  myUsage: () => request<Usage>("GET", "/me/usage"),
 
   cases: () => request<CaseSummary[]>("GET", "/cases"),
   getCase: (id: string) => request<CaseView>("GET", `/cases/${encodeURIComponent(id)}`),
@@ -232,7 +258,7 @@ export const api = {
   users: () => request<Account[]>("GET", "/admin/users"),
   roles: () => request<RoleInfo[]>("GET", "/admin/roles"),
   invite: (email: string, roles: string[]) => request<Account>("POST", "/admin/users", { email, roles }),
-  updateUser: (email: string, body: { roles?: string[]; disabled?: boolean }) =>
+  updateUser: (email: string, body: AccountUpdate) =>
     request<Account>("PUT", `/admin/users/${encodeURIComponent(email)}`, body),
 };
 
@@ -284,4 +310,10 @@ export async function streamAsk(
       }
     }
   }
+}
+
+/** Tell usage displays to refresh after something spent tokens. */
+export const USAGE_CHANGED = "ghidha:usage-changed";
+export function announceUsageChanged() {
+  window.dispatchEvent(new Event(USAGE_CHANGED));
 }

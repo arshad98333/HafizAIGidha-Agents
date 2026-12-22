@@ -37,6 +37,8 @@ os.environ.setdefault("GHIDHA_AUTH_DISABLED", "true")
 os.environ["GHIDHA_EXACT_CACHE_ENABLED"] = "false"  # every trial runs the full pipeline
 os.environ["GHIDHA_RATE_LIMIT_PER_MINUTE"] = "100000"  # one evaluator, many requests
 os.environ["GHIDHA_RATE_LIMIT_BURST"] = "100000"
+os.environ["GHIDHA_TOKEN_LIMIT_DAILY"] = "1000000000"  # and many tokens: limits are for people
+os.environ["GHIDHA_TOKEN_LIMIT_MONTHLY"] = "10000000000"
 
 from agent_metrics import ExpectedCall, Run, ToolCall, outcome, report, trajectory
 

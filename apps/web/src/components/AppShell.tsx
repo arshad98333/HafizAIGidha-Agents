@@ -1,8 +1,9 @@
 import { Dialog as D } from "@base-ui/react/dialog";
 import { ClipboardCheck, FileStack, FlaskConical, Languages, LogOut, Menu, MessageSquareText, Monitor, Moon, Sun, Users, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
+import { api, USAGE_CHANGED, type Usage } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { type ThemeChoice, useTheme } from "@/lib/theme";
@@ -134,6 +135,59 @@ function Account() {
   );
 }
 
+/** The account's tokens today against its daily allowance; this month's in the tooltip. */
+function UsageMeter() {
+  const { t, formatNumber, formatDate } = useI18n();
+  const { me } = useSession();
+  const [usage, setUsage] = useState<Usage | null>(null);
+
+  useEffect(() => {
+    if (!me) return;
+    let live = true;
+    const load = () =>
+      api.myUsage().then(
+        (u) => live && setUsage(u),
+        () => live && setUsage(null), // the meter is a convenience: hide it rather than show an error
+      );
+    void load();
+    window.addEventListener(USAGE_CHANGED, load);
+    return () => {
+      live = false;
+      window.removeEventListener(USAGE_CHANGED, load);
+    };
+  }, [me]);
+
+  if (!usage) return null;
+  const { daily, monthly } = usage;
+  const blocked = daily.limit === 0 || monthly.limit === 0;
+  const share = blocked ? 1 : Math.min(1, daily.used / daily.limit);
+  const full = share >= 1 || monthly.used >= monthly.limit;
+  const tip = `${t.usageMonth(formatNumber(monthly.used), formatNumber(monthly.limit))} · ${t.usageResets(formatDate(daily.resets_at))}`;
+  return (
+    <div className="flex flex-col gap-1.5 px-1" title={tip} data-testid="usage-meter">
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">{t.usageTitle}</span>
+        <span className={cn("tabular-nums", full ? "font-medium text-danger" : "text-foreground")}>
+          {blocked ? "0" : t.usageOf(formatNumber(daily.used), formatNumber(daily.limit))}
+        </span>
+      </div>
+      <div
+        role="meter"
+        aria-label={t.usageTitle}
+        aria-valuemin={0}
+        aria-valuemax={daily.limit}
+        aria-valuenow={Math.min(daily.used, daily.limit)}
+        aria-valuetext={blocked ? t.usageBlocked : t.usageOf(formatNumber(daily.used), formatNumber(daily.limit))}
+        className="h-1.5 overflow-hidden rounded-full bg-neutral-soft"
+      >
+        <div className={cn("h-full rounded-full transition-[width]", full ? "bg-danger" : share > 0.8 ? "bg-warning" : "bg-primary")} style={{ width: `${share * 100}%` }} />
+      </div>
+      {blocked && <p className="text-xs text-muted-foreground">{t.usageBlocked}</p>}
+      {!blocked && full && <p className="text-xs text-muted-foreground">{t.usageResets(formatDate(monthly.used >= monthly.limit ? monthly.resets_at : daily.resets_at))}</p>}
+    </div>
+  );
+}
+
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
@@ -144,6 +198,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <NavList onNavigate={onNavigate} />
       </div>
       <div className="flex shrink-0 flex-col gap-3 border-t border-border p-3">
+        <UsageMeter />
         <Preferences />
         <Account />
       </div>

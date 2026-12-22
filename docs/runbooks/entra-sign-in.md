@@ -21,33 +21,46 @@ update the same registration (`uniqueName: ghidha-web-<token>`).
 - Local runs: `run-local.cmd` reads `GHIDHA_SIGNIN_CLIENT_ID` and `GHIDHA_SIGNIN_AUTHORITY`
   from the azd environment, so the local app signs in with the same registration.
 
-## B. Work accounts and Google accounts (Entra External ID)
+## B. Self sign-up (Entra External ID): people create their own account
 
-Google sign-in is offered by an **external** tenant (Entra External ID), not by a workforce tenant.
+Only an **external** tenant lets people register. Create one in the Entra admin center
+(Manage tenants > Create > External) if you have none, then from the repo root:
 
-1. Create or pick the external tenant (Entra admin center, Manage tenants). Note its tenant ID and
-   its subdomain (`<sub>` in `<sub>.ciamlogin.com`).
-2. Register the web UI there:
-   ```powershell
-   .\infra\scripts\setup-entra-signin.ps1 -TenantId <external-tenant-id> -CiamSubdomain <sub>
-   ```
-3. In Google Cloud Console, create an OAuth client (Web application). Add `ciamlogin.com` and
-   `microsoftonline.com` as authorised domains on the consent screen, and these redirect URIs:
-   ```
-   https://login.microsoftonline.com/te/<sub>.onmicrosoft.com/oauth2/authresp
-   https://<tenant-id>.ciamlogin.com/<tenant-id>/federation/oidc/accounts.google.com
-   https://<tenant-id>.ciamlogin.com/<sub>.onmicrosoft.com/federation/oidc/accounts.google.com
-   https://<tenant-id>.ciamlogin.com/<tenant-id>/federation/oauth2
-   https://<tenant-id>.ciamlogin.com/<sub>.onmicrosoft.com/federation/oauth2
-   ```
-4. Entra admin center (external tenant): External Identities, All identity providers, Google:
-   paste the Google client ID and secret.
-5. User flows: create a sign-up and sign-in flow, tick Google (and Email one-time passcode if you
-   want plain email sign-up), collect the Email address attribute, then add the web UI app to it.
-6. `azd up` (or restart `run-local.cmd` locally).
+```powershell
+.\infra\scripts\setup-entra-signin.ps1 -TenantId <external-tenant-id>
+azd up
+```
 
-Google federation covers Gmail accounts. A Google Workspace domain is federated with SAML instead
-(Microsoft's "SAML/WS-Fed identity provider federation" guide).
+The script checks the tenant is External ID, finds its `<sub>.ciamlogin.com` name, registers the
+web UI (no secret, consent for `openid profile email`), creates the user flow **"Hafiz Al-Ghidha
+sign up and sign in"** (email + password, the email verified with a one-time code, display name
+collected) and links the app to it. It then sets `GHIDHA_ENTRA_SPA_CLIENT_ID`,
+`GHIDHA_ENTRA_AUTHORITY` and `GHIDHA_CREATE_SIGNIN_APP=false` in the azd environment and `.env`.
+If Graph refuses the user-flow step, the script prints the three clicks to do it in the portal.
+
+The sign-in page then shows **Sign in** and **Create account**. A new account gets the roles in
+`GHIDHA_SIGNUP_DEFAULT_ROLES` (default `Importer`: ask and open their own cases); set it empty
+to make every new account wait for an admin.
+
+**Adding Google** to the same flow: create a Google OAuth client (Web application) with these
+redirect URIs, then in the external tenant add Google under External Identities > All identity
+providers and tick it in the user flow:
+
+```
+https://login.microsoftonline.com/te/<sub>.onmicrosoft.com/oauth2/authresp
+https://<tenant-id>.ciamlogin.com/<tenant-id>/federation/oidc/accounts.google.com
+https://<tenant-id>.ciamlogin.com/<sub>.onmicrosoft.com/federation/oidc/accounts.google.com
+https://<tenant-id>.ciamlogin.com/<tenant-id>/federation/oauth2
+https://<tenant-id>.ciamlogin.com/<sub>.onmicrosoft.com/federation/oauth2
+```
+
+## Token limits
+
+Every account has a daily and a monthly token allowance (`GHIDHA_TOKEN_LIMIT_DAILY`, default
+250,000; `GHIDHA_TOKEN_LIMIT_MONTHLY`, default 5,000,000), counting every model call made for
+it. Admins override them per account in **Users and roles > Edit** (empty = default, 0 = no
+model use). At the limit, Ask and case actions return `429 token_limit` with the reset time; the
+sidebar shows each person their usage. Days and months are UTC.
 
 ## Who gets access
 
@@ -64,5 +77,6 @@ skip the waiting step.
 | Entra page: redirect URI mismatch | the page's URL is not registered (a custom domain, or localhost in prod) | add it in `signin-app.bicep` and `azd up` |
 | "could not be verified" (401) | token from another tenant or app, or a clock far off | check the authority is the tenant the app is registered in |
 | "Entra ID is unreachable" (503) | the API cannot reach the authority | check outbound network from the Container App |
-| Signed in, "no role yet" | expected for new users | an admin grants a role |
+| Signed in, "no role yet" | `GHIDHA_SIGNUP_DEFAULT_ROLES` is empty, or the account is older than the setting | an admin grants a role |
+| "You have used your daily token allowance" | the account reached its limit | wait for the reset, or an admin raises the limit |
 | Pop-up blocked message | browser blocks the sign-in window | allow pop-ups for the site |

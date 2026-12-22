@@ -44,6 +44,15 @@
     "adminEmails": {
       "value": "${GHIDHA_ADMIN_EMAILS=}"
     },
+    "signupDefaultRoles": {
+      "value": "${GHIDHA_SIGNUP_DEFAULT_ROLES=Importer}"
+    },
+    "tokenLimitDaily": {
+      "value": "${GHIDHA_TOKEN_LIMIT_DAILY=250000}"
+    },
+    "tokenLimitMonthly": {
+      "value": "${GHIDHA_TOKEN_LIMIT_MONTHLY=5000000}"
+    },
     "deployRedis": {
       "value": "${GHIDHA_DEPLOY_REDIS=false}"
     }

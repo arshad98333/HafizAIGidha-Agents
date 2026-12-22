@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { AnswerOutcomeBadge, CopyButton, Notice, PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/field";
-import { type AnswerRecord, api, type ApiError, type Passage, streamAsk } from "@/lib/api";
+import { announceUsageChanged, type AnswerRecord, api, type ApiError, type Passage, streamAsk } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { cn, randomId } from "@/lib/utils";
 
@@ -312,7 +312,7 @@ function SourcesPanel({ turn, focusKey }: { turn: Turn | null; focusKey: string 
 }
 
 export function Ask() {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -373,9 +373,15 @@ export function Ask() {
       );
       update(id, (x) => (x.status === "done" ? x : { ...x, status: "error", error: "" }));
     } catch (err) {
+      const e = err as ApiError;
+      const message =
+        e.code === "token_limit"
+          ? t.tokenLimitReached(String(e.details.period ?? "daily"), formatDate(Number(e.details.resets_at)))
+          : e.message;
       if (ctrl.signal.aborted) update(id, (x) => ({ ...x, status: "stopped" }));
-      else update(id, (x) => ({ ...x, status: "error", error: (err as ApiError).message }));
+      else update(id, (x) => ({ ...x, status: "error", error: message }));
     } finally {
+      announceUsageChanged(); // the meter in the sidebar shows what this answer cost
       abort.current = null;
       input.current?.focus();
     }

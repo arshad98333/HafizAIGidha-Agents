@@ -63,7 +63,11 @@ def sign_in(c, email, **kw):
 
 def test_auth_config_is_public_and_names_the_entra_app(client):
     cfg = client.get("/auth/config").json()
-    assert cfg == {"entra": {"client_id": CLIENT_ID, "authority": AUTHORITY}, "dev_sign_in": True}
+    assert cfg == {
+        "entra": {"client_id": CLIENT_ID, "authority": AUTHORITY},
+        "dev_sign_in": True,
+        "sign_up": True,  # an External ID (ciamlogin.com) authority offers self sign-up
+    }
 
 
 def test_sign_in_is_off_without_an_entra_app(monkeypatch):

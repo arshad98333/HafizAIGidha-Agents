@@ -27,9 +27,15 @@ helps quality officers and importers answer two everyday questions:
 | Platform engineer | watches metrics, traces and deployments |
 | Admin | everything, plus granting roles to people |
 
-People sign in with **Microsoft Entra ID** (a work account, or a Google account through Entra
-External ID). Signing in proves who someone is; the app's own role store decides what they may
-do. A new user has no access until an admin grants a role.
+People sign in with **Microsoft Entra ID**. With Entra External ID they can also **create their
+own account** on a secure Microsoft page (email and password, optionally Google); the app never
+sees a password. Signing in proves who someone is; the app's own role store decides what they
+may do. A new account gets a starting role set by the administrator (Importer by default), or
+none until an admin grants one.
+
+Every account has a **daily and a monthly token allowance**. Every model call made for someone
+counts against it, the sidebar shows their usage, and at the limit the app says when it resets.
+Admins can raise, lower or switch off the allowance per person.
 
 ---
 

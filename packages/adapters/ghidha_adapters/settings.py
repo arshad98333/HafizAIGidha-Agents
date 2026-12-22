@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     # single tenant, v2.0: https://login.microsoftonline.com/<tenant-id>/v2.0 (workforce) or
     # https://<subdomain>.ciamlogin.com/<tenant-id>/v2.0 (External ID, Google federation)
     entra_authority: str = ""
+    # Roles a self-registered account gets on its first sign-in ("" = wait for an admin).
+    signup_default_roles: str = ""
+    # Per-account token allowances (quotas.py); admins override them per account.
+    token_limit_daily: int = 250_000
+    token_limit_monthly: int = 5_000_000
     admin_emails: str = ""  # comma-separated, e.g. "arshad@arshadify.online"
     session_secret: str = ""  # optional override; otherwise generated once and kept in Blob Storage
     session_ttl_minutes: int = 480
