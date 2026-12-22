@@ -54,15 +54,17 @@ Write-Host "External ID tenant '$($org.displayName)' ($sub.ciamlogin.com)" -Fore
 
 # 2. The SPA registration.
 if (-not $AppUrl -and (Get-Command azd -ErrorAction SilentlyContinue)) {
-  $AppUrl = (azd env get-values 2>$null | Select-String '^GHIDHA_API_URL="?([^"]+)"?' | ForEach-Object { $_.Matches[0].Groups[1].Value })
+  try { $AppUrl = (azd env get-values | Select-String '^GHIDHA_API_URL="?([^"]+)"?' | ForEach-Object { $_.Matches[0].Groups[1].Value }) }
+  catch { $AppUrl = "" }  # no azd environment yet: localhost redirect pages only
 }
 $redirects = @("http://localhost:8000/app/auth-redirect.html", "http://localhost:5173/app/auth-redirect.html")
 if ($AppUrl) { $redirects += ($AppUrl.TrimEnd("/") + "/app/auth-redirect.html") }
 
 $graphAppId = "00000003-0000-0000-c000-000000000000"
-$appId = az ad app list --display-name $DisplayName --query "[0].appId" -o tsv
-if (-not $appId) { $appId = az ad app create --display-name $DisplayName --sign-in-audience AzureADMyOrg --query appId -o tsv }
-$objectId = az ad app show --id $appId --query id -o tsv
+$app = (Invoke-Graph GET "$graph/applications?`$filter=displayName eq '$DisplayName'").value | Select-Object -First 1
+if (-not $app) { $app = Invoke-Graph POST "$graph/applications" @{ displayName = $DisplayName; signInAudience = "AzureADMyOrg" } }
+$appId = $app.appId
+$objectId = $app.id
 Invoke-Graph PATCH "$graph/applications/$objectId" @{
   spa = @{ redirectUris = $redirects }
   optionalClaims = @{ idToken = @(@{ name = "email"; essential = $false }) }
@@ -75,8 +77,19 @@ Invoke-Graph PATCH "$graph/applications/$objectId" @{
     )
   })
 } | Out-Null
-az ad sp show --id $appId 2>$null | Out-Null; if ($LASTEXITCODE) { az ad sp create --id $appId | Out-Null }
-az ad app permission admin-consent --id $appId 2>$null | Out-Null
+# Look-ups by filter return an empty list rather than an error, which Windows PowerShell 5 would
+# turn into a terminating NativeCommandError under ErrorActionPreference=Stop.
+$sp = (Invoke-Graph GET "$graph/servicePrincipals?`$filter=appId eq '$appId'").value | Select-Object -First 1
+if (-not $sp) { $sp = Invoke-Graph POST "$graph/servicePrincipals" @{ appId = $appId } }
+# Tenant-wide consent for the sign-in scopes only, so people see no consent prompt.
+$graphSp = (Invoke-Graph GET "$graph/servicePrincipals?`$filter=appId eq '$graphAppId'").value | Select-Object -First 1
+$grant = (Invoke-Graph GET "$graph/oauth2PermissionGrants?`$filter=clientId eq '$($sp.id)' and consentType eq 'AllPrincipals'").value |
+  Where-Object { $_.resourceId -eq $graphSp.id } | Select-Object -First 1
+if (-not $grant) {
+  Invoke-Graph POST "$graph/oauth2PermissionGrants" @{
+    clientId = $sp.id; consentType = "AllPrincipals"; resourceId = $graphSp.id; scope = "openid profile email"
+  } | Out-Null
+}
 Write-Host "App registration: $appId" -ForegroundColor Green
 
 # 3. The sign-up and sign-in user flow (email + password), linked to the app.
