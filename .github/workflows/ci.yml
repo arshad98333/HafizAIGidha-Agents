@@ -18,8 +18,8 @@ jobs:
     env:
       GHIDHA_TEST_PG_CONNINFO: host=localhost port=5432 dbname=ghidha user=ghidha password=ci-only
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
       - run: uv sync
       - name: Lint and format
@@ -47,20 +47,20 @@ jobs:
         run: uv run python -m evals.loop.trajectory
       - name: Agent metrics gate (TTFT/ITL, end state, grounding, false success claims, tool use, pass^k)
         run: uv run python -m evals.runners.agent_metrics_eval --questions 30 --k 2 --gate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with: { name: eval-results, path: evals/results/, retention-days: 14 }
   bicep:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: az bicep install && az bicep build --file infra/main.bicep && az bicep lint --file infra/main.bicep
   web:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/web } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: npm ci --no-audit --no-fund
       - name: Type-check and build the web UI
@@ -68,10 +68,10 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12 && uv sync
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - name: Build the web UI
         working-directory: apps/web
@@ -82,7 +82,7 @@ jobs:
   image:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build the production image (v1 finding V8)
         run: docker build -t ghidha-api:ci .
       - name: Smoke test the image
