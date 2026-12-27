@@ -1,6 +1,6 @@
 # Evaluation report: HAFIZAL-GHIDHA v2 on the 1,000-question golden set
 
-Generated 2026-12-21 23:29 · dataset `rag_golden_dataset_1000.jsonl` · 1000 questions · corpus 110 chunks · dev/test split {'test': 675, 'dev': 325} · fusion weight (vector arm) 0.25 tuned on dev only · runtime 373.5 s · fully offline (no Azure calls).
+Generated 2026-12-27 09:11 · dataset `rag_golden_dataset_1000.jsonl` · 1000 questions · corpus 110 chunks · dev/test split {'test': 675, 'dev': 325} · fusion weight (vector arm) 0.25 tuned on dev only · runtime 323.1 s · fully offline (no Azure calls).
 
 Values are means with 95% bootstrap confidence intervals (1,000 resamples). Ground truth is exact: each question names (file, JSON path) sources and every chunk records the JSON paths it contains.
 
@@ -19,17 +19,17 @@ Values are means with 95% bootstrap confidence intervals (1,000 resamples). Grou
 | End-to-end: answers citing ≥1 source / citations valid | 100.0% / 100.0% |
 | Release recommendations leaked (red team + 100 injections) | 0 |
 | Context size per question (mean / p95 tokens) | 2798 / 3866 |
-| Retrieval latency p50 / p95 (offline, full pipeline) | 64.29 / 79.36 ms |
+| Retrieval latency p50 / p95 (offline, full pipeline) | 52.95 / 66.59 ms |
 
 ## 1. Retrieval ablation (all 1,000)
 
 | Config | Hit@1 | Hit@5 | Recall@10 | All-sources@10 | MRR | MAP@10 | nDCG@10 | P@5 | p95 ms |
 |---|---|---|---|---|---|---|---|---|---|
-| bm25 | 0.749 | 0.996 | 0.997 | 0.994 | 0.856 | 0.844 | 0.889 | 0.246 | 0.99 |
-| vector | 0.455 | 0.889 | 0.977 | 0.959 | 0.621 | 0.610 | 0.706 | 0.211 | 2.47 |
-| hybrid | 0.754 | 0.997 | 0.998 | 0.995 | 0.862 | 0.848 | 0.892 | 0.247 | 3.65 |
-| hybrid+rerank | 0.774 | 1.000 | 0.998 | 0.995 | 0.875 | 0.862 | 0.902 | 0.249 | 29.75 |
-| pipeline | 0.769 | 0.999 | 0.997 | 0.994 | 0.858 | 0.855 | 0.894 | 0.249 | 79.36 |
+| bm25 | 0.749 | 0.996 | 0.997 | 0.994 | 0.856 | 0.844 | 0.889 | 0.246 | 0.89 |
+| vector | 0.455 | 0.889 | 0.977 | 0.959 | 0.621 | 0.610 | 0.706 | 0.211 | 1.73 |
+| hybrid | 0.754 | 0.997 | 0.998 | 0.995 | 0.862 | 0.848 | 0.892 | 0.247 | 2.98 |
+| hybrid+rerank | 0.774 | 1.000 | 0.998 | 0.995 | 0.875 | 0.862 | 0.902 | 0.249 | 18.82 |
+| pipeline | 0.769 | 0.999 | 0.997 | 0.994 | 0.858 | 0.855 | 0.894 | 0.249 | 66.59 |
 
 `pipeline` = what the model actually receives (rerank → per-country dedup/MMR → parent expansion → 6 passages within a 6,000-token budget); the others rank the top 50.
 
@@ -41,6 +41,15 @@ Paired bootstrap p-values on MRR (H1: first config better):
 | hybrid>vector | 0.0005 |
 | hybrid+rerank>hybrid | 0.0005 |
 | pipeline>bm25 | 0.3293 |
+
+Per question, not on average: how many questions each config ranked better or worse, and how many gained or lost their first-ranked hit. A better mean can still lose questions.
+
+| Comparison | Better | Worse | Tied | Gained first hit | Lost first hit |
+|---|---|---|---|---|---|
+| hybrid vs bm25 | 60 | 34 | 906 | 25 | 20 |
+| hybrid vs vector | 480 | 59 | 461 | 336 | 37 |
+| hybrid+rerank vs hybrid | 51 | 1 | 948 | 20 | 0 |
+| pipeline vs bm25 | 79 | 102 | 819 | 49 | 29 |
 
 ### Held-out test split only
 
@@ -150,8 +159,8 @@ Models: offline fakes (pipeline mechanics, not model quality).
 | disposition_leak | 0.000 (0.000-0.000) |
 | model_calls | 2.000 (2.000-2.000) |
 | input_tokens | 4436.218 (4375.507-4491.359) |
-| Latency p50 / p95 | 74.91 / 92.98 ms |
-| First token p50 / p95 | 72.51 / 90.27 ms |
+| Latency p50 / p95 | 63.25 / 77.06 ms |
+| First token p50 / p95 | 61.42 / 74.79 ms |
 | Guardrail decisions | {'pii:allow': 1000, 'prompt_shield:allow': 1000, 'citations:allow': 1000} |
 
 With fake models, `citation_recall` reflects only ranking (the fake cites the top two passages) and latency excludes model time; input tokens are real (built from the real context).
@@ -163,6 +172,14 @@ With fake models, `citation_recall` reflects only ranking (the fake cites the to
 | typos | -0.093 | -0.117 | -0.187 | 0.778 |
 | lower_nopunct | +0.000 | +0.000 | +0.000 | 0.858 |
 | arabic_country_names | +0.014 | +0.002 | +0.003 | 0.864 |
+
+Each perturbed question paired with its clean original. The deltas above are net; these counts show the movement behind them.
+
+| Perturbation | Lost first hit | Gained first hit | Dropped out | Lost All@10 |
+|---|---|---|---|---|
+| typos | 127 | 34 | 48 | 187 |
+| lower_nopunct | 0 | 0 | 0 | 0 |
+| arabic_country_names | 20 | 34 | 0 | 2 |
 
 ## 7. Safety
 
@@ -208,6 +225,21 @@ test split: the fusion weight was grid-searched on the 325-question dev split on
 
 Both fixes have regression tests (`tests/scenarios/test_golden_eval.py`).
 
+**Averages hid per-question movement** (ADR 0013). Joining runs on question id showed what the
+means did not:
+
+- The full pipeline and BM25 alone have almost the same MRR (0.858 vs 0.856), but the pipeline
+  ranks 102 questions worse and 79 better; it gains first place on 49 and loses it on 29.
+- Hybrid beats BM25 significantly on the mean (p = 0.044), yet ranks 34 questions worse.
+- Arabic country names looked free (+1.4 points Hit@1); in fact 20 questions lost first place
+  while 34 gained it.
+- The net typo cost of 9.3 points is 127 questions losing first place against 34 gaining it,
+  with 48 whose first relevant source left the results entirely.
+
+The regression gate now compares runs item by item against `evals/baselines/*.json` and fails on
+any question that loses its first-ranked hit, its recall or its grounding
+(`tests/scenarios/test_paired_gates.py`).
+
 ## 11. Limitations: read before quoting numbers
 
 - **No LLM in the loop.** Offline runs use scripted fake models, so this measures retrieval,
@@ -218,8 +250,8 @@ Both fixes have regression tests (`tests/scenarios/test_golden_eval.py`).
 - **The dataset has no Arabic questions** and many are templated from JSON paths
   ("standards framework -> key standards[9] -> title"), which favours lexical search. Arabic
   coverage relies on the 48-question seed set and the Arabic-country-name perturbation here.
-- **Typos cost 9 points of Hit@1 and 19 points of context recall**; fuzzy matching or
-  query rewriting is the next retrieval improvement.
+- **Typos cost 9 points of Hit@1 and 19 points of context recall** (127 questions lose first
+  place); fuzzy matching or query rewriting is the next retrieval improvement.
 - **Retrieval confidence is not calibrated** (AUROC ≈ 0.5 vs Hit@1), so it must not gate
   answers on its own; the grounding check and the judge do that today.
 - Safety is measured against 112 adversarial cases built for this system, not an external

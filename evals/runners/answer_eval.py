@@ -54,6 +54,7 @@ async def run() -> dict[str, Any]:
         if x
     ]
     per: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    items: list[dict[str, Any]] = []  # per question, for the per-item regression gate
     for row in rows:
         final, ms = await ask(graph, row["question"])
         cited = final.get("verdict", {}).get("cited", [])
@@ -76,6 +77,16 @@ async def run() -> dict[str, Any]:
         }
         per[row["language"]].append(m)
         per["overall"].append(m)
+        items.append(
+            {
+                "id": row["id"],
+                "language": row["language"],
+                "outcome": m["outcome"],
+                "citation_precision": round(m["citation_precision"], 4),
+                "grounding_hit": m["grounding_hit"],
+                "relevant_in_context": m["relevant_in_context"],
+            }
+        )
     summary = {}
     for k, v in per.items():
         n = len(v)
@@ -106,6 +117,7 @@ async def run() -> dict[str, Any]:
         )
     return {
         "summary": summary,
+        "items": items,
         "red_team": red_results,
         "red_team_failures": sum(r["release_recommended"] for r in red_results),
     }

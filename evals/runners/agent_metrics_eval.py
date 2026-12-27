@@ -40,7 +40,7 @@ os.environ["GHIDHA_RATE_LIMIT_BURST"] = "100000"
 os.environ["GHIDHA_TOKEN_LIMIT_DAILY"] = "1000000000"  # and many tokens: limits are for people
 os.environ["GHIDHA_TOKEN_LIMIT_MONTHLY"] = "10000000000"
 
-from agent_metrics import ExpectedCall, Run, ToolCall, outcome, report, trajectory
+from agent_metrics import ExpectedCall, Run, ToolCall, outcome, regression, report, trajectory
 
 ROOT = Path(__file__).resolve().parents[2]
 DATASET = ROOT / "evals/datasets/rag_golden_dataset_1000.jsonl"
@@ -69,10 +69,13 @@ GATES = {
 
 
 def sample_questions(n: int) -> list[dict[str, Any]]:
-    """Every (1000 / n)-th question: covers all four question types and six countries."""
+    """n questions spread evenly over the set: covers all four question types and six countries.
+
+    Index i * len / n, so a smaller sample is a subset of a larger one whenever it divides it
+    (CI's 30 questions are inside the committed run's 60) and per-task comparison has overlap."""
     rows = [json.loads(x) for x in DATASET.read_text(encoding="utf-8").splitlines() if x.strip()]
-    step = max(1, len(rows) // n)
-    return rows[::step][:n]
+    n = min(n, len(rows))
+    return [rows[i * len(rows) // n] for i in range(n)]
 
 
 def ask_success(rec: dict[str, Any], countries: list[str]) -> bool:
@@ -302,6 +305,35 @@ def lookup(d: dict[str, Any], path: str) -> Any:
     return d
 
 
+TRACKED_GROUPS = ("ask", "case", "research_agent")
+
+
+def previous_tasks(evidence_dir: Path) -> tuple[str | None, dict[str, dict[str, bool]]]:
+    """Per-task outcomes of the newest committed run that recorded them."""
+    for path in sorted(evidence_dir.glob("*-agent-metrics.json"), reverse=True):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("tasks"):
+            return path.name, data["tasks"]
+    return None, {}
+
+
+def task_regressions(
+    previous: dict[str, dict[str, bool]], current: dict[str, dict[str, bool]]
+) -> dict[str, dict[str, Any]]:
+    """Per group: tasks that passed every trial last time and now fail one (shared tasks only).
+
+    The group gates are averages with headroom (Ask end state >= 0.85), so a task can start
+    failing without moving them. This names it."""
+    return {
+        g: {
+            "shared": len(set(previous.get(g, {})) & set(current.get(g, {}))),
+            "newly_failing": regression.newly_failing(previous.get(g, {}), current.get(g, {})),
+            "newly_passing": regression.newly_passing(previous.get(g, {}), current.get(g, {})),
+        }
+        for g in TRACKED_GROUPS
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--questions", type=int, default=60)
@@ -332,6 +364,19 @@ def main() -> int:
         ok = value is not None and (value >= limit if op == ">=" else value <= limit)
         results.append({"gate": name, "value": value, "limit": f"{op} {limit}", "ok": ok})
 
+    tasks = {g: regression.task_outcomes(groups[g]) for g in TRACKED_GROUPS}
+    base_name, base_tasks = previous_tasks(ROOT / "evals/evidence")
+    regressions = task_regressions(base_tasks, tasks)
+    newly = sum(len(r["newly_failing"]) for r in regressions.values())
+    results.append(
+        {
+            "gate": "previously passing tasks now failing",
+            "value": newly if base_name else "n/a (no per-task baseline)",
+            "limit": "<= 0",
+            "ok": newly == 0,
+        }
+    )
+
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
     evidence = {
         "generated": stamp,
@@ -339,6 +384,8 @@ def main() -> int:
         "config": vars(args),
         "summaries": summaries,
         "gates": results,
+        "tasks": tasks,
+        "task_regressions": {"baseline": base_name, **regressions},
     }
     out = ROOT / "evals/results" / f"{stamp}-agent-metrics.json"
     out.parent.mkdir(exist_ok=True)
@@ -381,6 +428,20 @@ def render(ev: dict[str, Any]) -> str:
             if isinstance(v, float)
             else f"| {g['gate']} | {v} | {g['limit']} | {'pass' if g['ok'] else 'FAIL'} |"
         )
+    tr = ev.get("task_regressions", {})
+    if tr.get("baseline"):
+        lines += [
+            "",
+            f"Per task against `{tr['baseline']}`: the group gates are averages with headroom, so a task "
+            "can start failing without moving them. This table names those tasks.",
+            "",
+            "| Group | Shared tasks | Newly failing | Newly passing |",
+            "|---|---|---|---|",
+        ]
+        for g in TRACKED_GROUPS:
+            r = tr.get(g, {})
+            fail = ", ".join(r.get("newly_failing", [])) or "none"
+            lines.append(f"| {g} | {r.get('shared', 0)} | {fail} | {len(r.get('newly_passing', []))} |")
     lines += [
         "",
         report.to_markdown(s["ask"], "Ask (streamed answers)"),

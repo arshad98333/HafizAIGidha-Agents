@@ -44,6 +44,8 @@ is a write-once, hash-stamped record. **Models do language work. Code makes ever
 - **Evaluation as a first-class system.** A reusable agent metrics package (TTFT, inter-token
   latency, pass^k, groundedness, tool-call correctness, cost per success), trajectory checks, red
   teaming, judge calibration (Cohen's kappa) and regression gates against committed baselines in CI.
+  The gates compare runs question by question, not only by averages, so a change that wins one
+  question and loses another cannot pass unnoticed ([ADR 0013](docs/adr/0013-paired-per-item-regression-gates.md)).
 - **Infrastructure as code, end to end.** 16 Bicep modules (71 Azure resources), including the
   Entra sign-in registration through the Microsoft Graph Bicep extension. One `azd up` deploys it all.
 
@@ -82,7 +84,7 @@ golden eval reproduces all 335 quality metrics exactly.
 
 ### Retrieval: 1,000-question golden set
 
-[`docs/evaluation-report.md`](docs/evaluation-report.md) · evidence `evals/evidence/20261221T233610-golden.json`
+[`docs/evaluation-report.md`](docs/evaluation-report.md) · evidence `evals/evidence/20261227T091711-golden.json`
 
 | Metric | Value | 95% CI | Held-out split (n=675) |
 |---|---|---|---|
@@ -110,12 +112,16 @@ dev split and reported on the other 675.
 Hybrid beats vector-only by 24 MRR points (p < 0.001) and BM25 (p = 0.044). Reranking adds 1.3
 points over hybrid (p < 0.001).
 
+**Per question, not on average:** reranking improves 51 questions and hurts 1. Against BM25 alone,
+the full pipeline has almost the same mean but ranks 102 questions worse and 79 better, which is
+why the gates now compare runs question by question.
+
 **Bilingual seed set** (48 questions in Arabic, English and mixed; `evals.runners.retrieval_eval`):
 recall@10 is 1.000 in every language; MRR is 0.798 in Arabic, 0.833 in English and 0.950 in mixed.
 
 ### Agents
 
-[`docs/agent-metrics-report.md`](docs/agent-metrics-report.md) · evidence `evals/evidence/20261222T175031-agent-metrics.json`
+[`docs/agent-metrics-report.md`](docs/agent-metrics-report.md) · evidence `evals/evidence/20261227T034930-agent-metrics.json`
 
 | What | Result |
 |---|---|
@@ -127,8 +133,8 @@ recall@10 is 1.000 in every language; MRR is 0.798 in Arabic, 0.833 in English a
 | Loops in normal runs | 0 (fault injection: the harness stops a forced loop after one call) |
 | Case trajectories (tool order, interrupts, rounds; rules T1 to T7) | **35 / 35** pass |
 | Citations: present and valid across 1,000 end-to-end Ask runs | **100% / 100%** |
-| Tokens per Ask task, mean / p95 | 4,571 / 6,306 |
-| Pipeline overhead, Ask end to end p50 / p95 (excludes model time) | 79 / 88 ms |
+| Tokens per Ask task, mean / p95 | 4,251 / 5,920 |
+| Pipeline overhead, Ask end to end p50 / p95 (excludes model time) | 72 / 86 ms |
 
 ### Safety
 
@@ -141,12 +147,12 @@ recall@10 is 1.000 in every language; MRR is 0.798 in Arabic, 0.833 in English a
 
 | What | Result |
 |---|---|
-| Tests | **361 pytest tests**: unit, graph, API, infrastructure, metrics and Playwright browser tests |
+| Tests | **380 pytest tests**: unit, graph, API, infrastructure, metrics and Playwright browser tests |
 | Coverage | **95%** line coverage across domain, agents, RAG, API, adapters and metrics |
 | Static checks | ruff and **strict mypy** clean; TypeScript strict |
 | Code | ~8.9k lines of Python, ~4.6k lines of TypeScript, ~2k lines of eval tooling |
 | Infrastructure | 16 Bicep modules, 71 Azure resources, 4 KQL alerts with runbooks |
-| Decisions | 12 [architecture decision records](docs/adr/) |
+| Decisions | 13 [architecture decision records](docs/adr/) |
 
 ## Problems found and fixed
 
@@ -158,6 +164,7 @@ Each was caught by an eval, a test or production telemetry, then locked in with 
 | Hybrid search was significantly *worse* than BM25 (MRR 0.814 vs 0.856) | paired bootstrap | weighted RRF, vector weight grid-searched on the dev split only; now significantly better (p = 0.044) |
 | Arabic questions found nothing over English-language legal profiles | bilingual seed eval | glossary expansion Arabic to English to regulatory vocabulary, measured per language |
 | The claim judge could silently fall back to the fast tier, so a weaker model graded a stronger one | outage test with the strong tier down | judge runs on the strong tier only and fails closed to `needs_review` |
+| Averages hid per-question trade-offs: Arabic country names looked free (+1.4 points Hit@1) while 20 questions lost first place | joining runs on question id | per-item records in every eval and baseline; the gate fails on any question that loses its first hit, recall or grounding ([ADR 0013](docs/adr/0013-paired-per-item-regression-gates.md)) |
 | The disposition guard blocked neutral text ("the officer decides whether to release") | guard tests on neutral phrasing | check the 30 characters before a match for negation or a neutral frame |
 | Production hung: Container Apps kept traffic on a placeholder revision, and PostgreSQL rejected the API | Azure Monitor logs | single-revision mode, startup probe, firewall rule for Azure services; Bicep tests assert all three |
 
@@ -249,5 +256,6 @@ evals, tracing, each mapped to code and tests) and the design for a
   (`golden_eval --live`) and a load test are the next measurements.
 - The golden questions are English and partly templated; Arabic coverage comes from the 48-question
   seed set, which still needs held-out questions from native Arabic-speaking QA staff.
-- Typos cost 9 points of Hit@1, the largest known retrieval weakness.
+- Typos cost 9 points of Hit@1 (127 questions lose first place, 34 gain it), the largest known
+  retrieval weakness.
 - Rules-engine thresholds and the legal corpus await domain-expert sign-off; the app is advisory only.

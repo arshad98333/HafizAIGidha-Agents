@@ -1,6 +1,6 @@
 # Offline test report
 
-Generated 2026-12-22 23:24 · 360 tests · 359 passed · 1 skipped · 0 failed · 67 s · no network, no Azure subscription, fake models
+Generated 2026-12-27 09:22 · 379 tests · 378 passed · 1 skipped · 0 failed · 59 s · no network, no Azure subscription, fake models
 
 | Suite | Area | Passed |
 |---|---|---|
@@ -15,6 +15,7 @@ Generated 2026-12-22 23:24 · 360 tests · 359 passed · 1 skipped · 0 failed �
 | `tests/e2e/test_web_ui.py` | Unit and contract | 14/14 |
 | `tests/graph/test_ask_graph.py` | Unit and contract | 11/11 |
 | `tests/metrics/test_agent_metrics.py` | Unit and contract | 20/20 |
+| `tests/metrics/test_regression.py` | Unit and contract | 10/10 |
 | `tests/rag/test_build_corpus.py` | Unit and contract | 2/2 |
 | `tests/rag/test_chunking.py` | Unit and contract | 5/5 |
 | `tests/rag/test_normalize.py` | Unit and contract | 6/6 |
@@ -25,6 +26,7 @@ Generated 2026-12-22 23:24 · 360 tests · 359 passed · 1 skipped · 0 failed �
 | `tests/scenarios/test_case_scenarios.py` | Case agents: supervisor, parallel, reflection, HITL | 51/51 |
 | `tests/scenarios/test_golden_eval.py` | Unit and contract | 5/5 |
 | `tests/scenarios/test_model_resilience.py` | Fallback models, timeouts, circuit breakers, budgets, cost | 14/14 |
+| `tests/scenarios/test_paired_gates.py` | Unit and contract | 9/9 |
 | `tests/scenarios/test_rag_scenarios.py` | RAG optimisation layer and retrieval fallback | 19/19 |
 | `tests/scenarios/test_safety_scenarios.py` | Guardrails, content safety, red team | 22/22 |
 | `tests/scenarios/test_tools_mcp.py` | Tool registry and MCP server | 6/6 |

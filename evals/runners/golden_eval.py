@@ -44,6 +44,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from agent_metrics.regression import first_rank, paired_diff, rank_changes
 from ghidha_ports.models import Chunk
 from ghidha_rag.chunking import covers
 from ghidha_rag.glossary import detect_jurisdictions, expand_query
@@ -282,6 +283,7 @@ async def run_retrieval(
         ranked = [gold_covered(chunk_paths, p.citation_key, p.covers, r["gold"]) for p in passages[:10]]
         m = ir_metrics(ranked, r["gold"])
         rec: dict[str, Any] = {"id": r["id"], "split": r["split"], **m, "ms": ms, "confidence": conf}
+        rec["first_rank"] = first_rank(m["mrr"])  # 1 = top, None = not in the top 10
         if config == "pipeline":
             context = "\n".join(p.text for p in passages)
             parts = answer_parts(r["expected_answer"])
@@ -558,6 +560,23 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
             ("pipeline", "bm25"),
         ]
     }
+    # per question: a mean can hide questions that got worse while others improved
+    report["paired_wins"] = {}
+    for a, b in [("hybrid", "bm25"), ("hybrid", "vector"), ("hybrid+rerank", "hybrid"), ("pipeline", "bm25")]:
+        d = paired_diff(
+            {r["id"]: r["mrr"] for r in per_config[b]}, {r["id"]: r["mrr"] for r in per_config[a]}, "mrr"
+        )
+        lost = rank_changes(
+            {r["id"]: r["first_rank"] for r in per_config[b]},
+            {r["id"]: r["first_rank"] for r in per_config[a]},
+        ).counts()
+        report["paired_wins"][f"{a} vs {b}"] = {
+            "better": len(d.improved),
+            "worse": len(d.regressed),
+            "tied": d.unchanged,
+            "gained_first_hit": lost["gained_first_hit"],
+            "lost_first_hit": lost["lost_first_hit"],
+        }
     pipe = per_config["pipeline"]
     report["retrieval_slices"] = {
         f: slices(pipe, meta, f, ["hit@1", "mrr", "recall@10", "all@10"])
@@ -605,15 +624,37 @@ async def main_async(args: argparse.Namespace) -> dict[str, Any]:
         },
     }
 
-    # 5. robustness
-    rob = {}
+    # 5. robustness: each perturbed question is paired with its clean original
+    rob, flips = {}, {}
+    variant_ranks: dict[str, dict[str, int | None]] = {}
     for name in PERTURB:
         res = await run_retrieval(rows, "pipeline", chunk_paths, perturb=name)
         rob[name] = {
             k: round(mean(res, k) - mean(pipe, k), 4) for k in ("hit@1", "mrr", "recall@10", "context_recall")
         }
         rob[name]["mrr"] = round(mean(res, "mrr"), 4)
+        variant_ranks[name] = {r["id"]: r["first_rank"] for r in res}
+        ch = rank_changes({r["id"]: r["first_rank"] for r in pipe}, variant_ranks[name])
+        lost_all = [r["id"] for r, v in zip(pipe, res, strict=True) if r["all@10"] and not v["all@10"]]
+        flips[name] = ch.counts() | {
+            "lost_all@10": len(lost_all),
+            "examples_lost_first_hit": [
+                {"id": k, "question": meta[k]["question"][:120]} for k in ch.lost_first_hit[:5]
+            ],
+        }
     report["robustness_delta"] = rob
+    report["robustness_flips"] = flips
+    report["_items"] = [
+        {
+            "id": r["id"],
+            "split": r["split"],
+            "first_rank": r["first_rank"],
+            "all@10": bool(r["all@10"]),
+            "context_recall": bool(r["context_recall"]),
+            "variants": {name: variant_ranks[name][r["id"]] for name in PERTURB},
+        }
+        for r in pipe
+    ]
 
     # 4. end-to-end agent
     agent = await run_agent(rows, chunk_paths, args.live)
@@ -669,10 +710,16 @@ def main() -> None:
         print(json.dumps(asyncio.run(tune(load(args.limit))), indent=1))
         return
     report = asyncio.run(main_async(args))
+    items = report.pop("_items")
     out = ROOT / "evals/results"
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{time.strftime('%Y%m%dT%H%M%S')}-golden.json"
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    path = out / f"{stamp}-golden.json"
     path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    # per question, for `evals.loop.compare --kind golden` against evals/baselines/golden.json
+    (out / f"{stamp}-golden-items.json").write_text(
+        json.dumps({"run": stamp, "items": items}, ensure_ascii=False), encoding="utf-8"
+    )
     print(
         json.dumps(
             {

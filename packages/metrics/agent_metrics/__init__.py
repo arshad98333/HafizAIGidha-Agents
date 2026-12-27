@@ -1,6 +1,6 @@
 """Framework-agnostic evaluation metrics for LLM agents."""
 
-from . import economics, latency, outcome, report, trajectory
+from . import economics, latency, outcome, regression, report, trajectory
 from .models import Run, StreamEvent, ToolCall
 from .trajectory import ExpectedCall
 
@@ -12,6 +12,7 @@ __all__ = [
     "economics",
     "latency",
     "outcome",
+    "regression",
     "report",
     "trajectory",
 ]

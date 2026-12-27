@@ -65,7 +65,7 @@ flowchart LR
 |---|---|
 | Agent loop | the harness (above) |
 | Build loop | `.github/workflows/ci.yml` (ruff, strict mypy, pytest with coverage, corpus check) and `eval.yml` (offline evals against baselines) on every pull request |
-| Regression gate | `evals/loop/compare.py` against `evals/baselines/*.json`: fail on a >2-point drop, Arabic >5 points below English (once slices have ≥30 questions), any red-team failure |
+| Regression gate | `evals/loop/compare.py` against `evals/baselines/*.json`: fail on a >2-point drop, Arabic >5 points below English (once slices have ≥30 questions), any red-team failure, and any **per-item** regression (a question that loses its first-ranked hit, a source that drops out, a newly ungrounded answer), because an average can stay flat while single questions get worse ([ADR 0013](adr/0013-paired-per-item-regression-gates.md)); `agent_metrics.regression` holds the paired checks |
 | Product loop | `POST /review/answers/{id}` → golden candidate (`GET /review/golden-candidates`) + approved lesson → added to the golden set → the failing case becomes a regression test |
 | Judge calibration | `evals/loop/judge_calibration.py`: Cohen's kappa judge vs human consensus; the judge may gate only at κ ≥ 0.6 per language |
 

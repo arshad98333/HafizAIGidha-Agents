@@ -88,6 +88,8 @@ def evaluate() -> None:
 def golden() -> None:
     run(PY, "-m", "evals.runners.golden_eval", env=OFFLINE_ENV)
     run(PY, "-m", "evals.runners.golden_report", latest("*-golden.json"))
+    # per question against the committed baseline: a flat average can hide lost questions
+    run(PY, "-m", "evals.loop.compare", "--kind", "golden", "--current", latest("*-golden-items.json"))
 
 
 def up() -> None:

@@ -68,6 +68,7 @@ async def run(dataset: Path, backend: str, config: str = "pipeline") -> dict[str
     rows = [json.loads(line) for line in dataset.read_text(encoding="utf-8").splitlines() if line]
     per: dict[str, list[dict[str, float]]] = defaultdict(list)
     misses = []
+    items: list[dict[str, Any]] = []  # per question, so a gate can see single regressions
     for row in rows:
         q = row["question"]
         queries = [q, " ".join([q, *expand_query(q)])]
@@ -91,6 +92,15 @@ async def run(dataset: Path, backend: str, config: str = "pipeline") -> dict[str
         }
         per[row["language"]].append(m)
         per["overall"].append(m)
+        first = next((i + 1 for i, key in enumerate(ranked) if key in rel), None)
+        items.append(
+            {
+                "id": row["id"],
+                "language": row["language"],
+                "first_rank": first,
+                **{k: round(v, 4) for k, v in m.items()},
+            }
+        )
         if m["recall@10"] < 1:
             misses.append({"id": row["id"], "question": q, "relevant": row["relevant"], "top5": ranked[:5]})
     summary = {
@@ -102,6 +112,7 @@ async def run(dataset: Path, backend: str, config: str = "pipeline") -> dict[str
         "corpus_version": retriever.corpus_version,
         "summary": summary,
         "misses": misses,
+        "items": items,
     }
 
 

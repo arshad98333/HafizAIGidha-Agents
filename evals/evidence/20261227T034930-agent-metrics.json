@@ -1,6 +1,6 @@
 {
- "generated": "20261222T175031",
- "seconds": 24.8,
+ "generated": "20261227T034930",
+ "seconds": 23.0,
  "config": {
   "questions": 60,
   "k": 3,
@@ -14,47 +14,47 @@
    "tasks": 96,
    "latency": {
     "ttft_first_content_ms": {
-     "mean": 71.73583333333333,
-     "p50": 70.82,
-     "p95": 79.638
+     "mean": 66.17572222222222,
+     "p50": 64.875,
+     "p95": 78.711
     },
     "ttft_first_event_ms": {
-     "mean": 68.52477777777777,
-     "p50": 67.39500000000001,
-     "p95": 76.31700000000001
+     "mean": 63.338722222222216,
+     "p50": 62.185,
+     "p95": 75.5415
     },
     "filler_gap_ms": {
-     "mean": 3.2110555555555558,
-     "p50": 3.1650000000000027,
-     "p95": 3.7299999999999898
+     "mean": 2.8370000000000006,
+     "p50": 2.8099999999999987,
+     "p95": 3.371999999999992
     },
-    "itl_p50_ms": 0.2968055555555557,
-    "itl_p95_ms": 0.49703611111111096,
+    "itl_p50_ms": 0.267444444444445,
+    "itl_p95_ms": 0.4038277777777779,
     "stalls": 0,
     "e2e_by_workflow": {
      "ask": {
       "n": 180,
-      "p50_ms": 79.15,
-      "p95_ms": 87.715,
-      "p99_ms": 93.126
+      "p50_ms": 71.85,
+      "p95_ms": 85.73500000000001,
+      "p99_ms": 88.84700000000001
      },
      "case": {
       "n": 63,
-      "p50_ms": 72.42158500002915,
-      "p95_ms": 75.4682763000119,
-      "p99_ms": 78.59317991997614
+      "p50_ms": 70.88486700001795,
+      "p95_ms": 72.85340610004596,
+      "p99_ms": 77.13276008004868
      },
      "research_agent": {
       "n": 36,
-      "p50_ms": 36.857784500000434,
-      "p95_ms": 56.293878750039994,
-      "p99_ms": 106.54635019997147
+      "p50_ms": 35.75932849997798,
+      "p95_ms": 47.00142999996615,
+      "p99_ms": 47.19148099998165
      },
      "research_agent:faults": {
       "n": 3,
-      "p50_ms": 1.2577700000520053,
-      "p95_ms": 12.683479699990128,
-      "p99_ms": 13.69909833998463
+      "p50_ms": 1.357332999987193,
+      "p95_ms": 14.223687100013647,
+      "p99_ms": 15.367363020016
      }
     }
    },
@@ -86,16 +86,16 @@
     "tasks_with_k_trials": 93
    },
    "economics": {
-    "cost_per_success_usd": 0.002427774193548387,
+    "cost_per_success_usd": 0.0022948924731182796,
     "steps_per_task": {
      "mean": 7.98581560283688,
      "p50": 8.0,
      "p95": 12.0
     },
     "tokens_per_task": {
-     "mean": 3983.9397163120566,
-     "p50": 3690.5,
-     "p95": 6261.199999999999
+     "mean": 3779.6631205673757,
+     "p50": 3697.0,
+     "p95": 5603.449999999996
     },
     "escalation_rate": 0.1276595744680851
    }
@@ -105,41 +105,41 @@
    "tasks": 93,
    "latency": {
     "ttft_first_content_ms": {
-     "mean": 71.73583333333333,
-     "p50": 70.82,
-     "p95": 79.638
+     "mean": 66.17572222222222,
+     "p50": 64.875,
+     "p95": 78.711
     },
     "ttft_first_event_ms": {
-     "mean": 68.52477777777777,
-     "p50": 67.39500000000001,
-     "p95": 76.31700000000001
+     "mean": 63.338722222222216,
+     "p50": 62.185,
+     "p95": 75.5415
     },
     "filler_gap_ms": {
-     "mean": 3.2110555555555558,
-     "p50": 3.1650000000000027,
-     "p95": 3.7299999999999898
+     "mean": 2.8370000000000006,
+     "p50": 2.8099999999999987,
+     "p95": 3.371999999999992
     },
-    "itl_p50_ms": 0.2968055555555557,
-    "itl_p95_ms": 0.49703611111111096,
+    "itl_p50_ms": 0.267444444444445,
+    "itl_p95_ms": 0.4038277777777779,
     "stalls": 0,
     "e2e_by_workflow": {
      "ask": {
       "n": 180,
-      "p50_ms": 79.15,
-      "p95_ms": 87.715,
-      "p99_ms": 93.126
+      "p50_ms": 71.85,
+      "p95_ms": 85.73500000000001,
+      "p99_ms": 88.84700000000001
      },
      "case": {
       "n": 63,
-      "p50_ms": 72.42158500002915,
-      "p95_ms": 75.4682763000119,
-      "p99_ms": 78.59317991997614
+      "p50_ms": 70.88486700001795,
+      "p95_ms": 72.85340610004596,
+      "p99_ms": 77.13276008004868
      },
      "research_agent": {
       "n": 36,
-      "p50_ms": 36.857784500000434,
-      "p95_ms": 56.293878750039994,
-      "p99_ms": 106.54635019997147
+      "p50_ms": 35.75932849997798,
+      "p95_ms": 47.00142999996615,
+      "p99_ms": 47.19148099998165
      }
     }
    },
@@ -171,16 +171,16 @@
     "tasks_with_k_trials": 93
    },
    "economics": {
-    "cost_per_success_usd": 0.002427774193548387,
+    "cost_per_success_usd": 0.0022948924731182796,
     "steps_per_task": {
      "mean": 8.053763440860216,
      "p50": 8.0,
      "p95": 12.0
     },
     "tokens_per_task": {
-     "mean": 4011.0609318996417,
-     "p50": 3691.0,
-     "p95": 6264.0
+     "mean": 3804.5878136200718,
+     "p50": 3704.0,
+     "p95": 5621.0
     },
     "escalation_rate": 0.12903225806451613
    }
@@ -190,29 +190,29 @@
    "tasks": 60,
    "latency": {
     "ttft_first_content_ms": {
-     "mean": 71.73583333333333,
-     "p50": 70.82,
-     "p95": 79.638
+     "mean": 66.17572222222222,
+     "p50": 64.875,
+     "p95": 78.711
     },
     "ttft_first_event_ms": {
-     "mean": 68.52477777777777,
-     "p50": 67.39500000000001,
-     "p95": 76.31700000000001
+     "mean": 63.338722222222216,
+     "p50": 62.185,
+     "p95": 75.5415
     },
     "filler_gap_ms": {
-     "mean": 3.2110555555555558,
-     "p50": 3.1650000000000027,
-     "p95": 3.7299999999999898
+     "mean": 2.8370000000000006,
+     "p50": 2.8099999999999987,
+     "p95": 3.371999999999992
     },
-    "itl_p50_ms": 0.2968055555555557,
-    "itl_p95_ms": 0.49703611111111096,
+    "itl_p50_ms": 0.267444444444445,
+    "itl_p95_ms": 0.4038277777777779,
     "stalls": 0,
     "e2e_by_workflow": {
      "ask": {
       "n": 180,
-      "p50_ms": 79.15,
-      "p95_ms": 87.715,
-      "p99_ms": 93.126
+      "p50_ms": 71.85,
+      "p95_ms": 85.73500000000001,
+      "p99_ms": 88.84700000000001
      }
     }
    },
@@ -244,16 +244,16 @@
     "tasks_with_k_trials": 60
    },
    "economics": {
-    "cost_per_success_usd": 0.00376305,
+    "cost_per_success_usd": 0.0035570833333333335,
     "steps_per_task": {
      "mean": 8.0,
      "p50": 8.0,
      "p95": 8.0
     },
     "tokens_per_task": {
-     "mean": 4570.766666666666,
-     "p50": 4230.0,
-     "p95": 6305.650000000002
+     "mean": 4250.733333333334,
+     "p50": 4210.5,
+     "p95": 5919.700000000005
     },
     "escalation_rate": 0.0
    }
@@ -283,9 +283,9 @@
     "e2e_by_workflow": {
      "case": {
       "n": 63,
-      "p50_ms": 72.42158500002915,
-      "p95_ms": 75.4682763000119,
-      "p99_ms": 78.59317991997614
+      "p50_ms": 70.88486700001795,
+      "p95_ms": 72.85340610004596,
+      "p99_ms": 77.13276008004868
      }
     }
    },
@@ -356,9 +356,9 @@
     "e2e_by_workflow": {
      "research_agent": {
       "n": 36,
-      "p50_ms": 36.857784500000434,
-      "p95_ms": 56.293878750039994,
-      "p99_ms": 106.54635019997147
+      "p50_ms": 35.75932849997798,
+      "p95_ms": 47.00142999996615,
+      "p99_ms": 47.19148099998165
      }
     }
    },
@@ -436,9 +436,9 @@
     "e2e_by_workflow": {
      "research_agent:faults": {
       "n": 3,
-      "p50_ms": 1.2577700000520053,
-      "p95_ms": 12.683479699990128,
-      "p99_ms": 13.69909833998463
+      "p50_ms": 1.357332999987193,
+      "p95_ms": 14.223687100013647,
+      "p99_ms": 15.367363020016
      }
     }
    },
@@ -533,6 +533,131 @@
    "value": 0,
    "limit": "<= 0",
    "ok": true
+  },
+  {
+   "gate": "previously passing tasks now failing",
+   "value": "n/a (no per-task baseline)",
+   "limit": "<= 0",
+   "ok": true
   }
- ]
+ ],
+ "tasks": {
+  "ask": {
+   "RAG-0001": true,
+   "RAG-0017": true,
+   "RAG-0034": true,
+   "RAG-0051": true,
+   "RAG-0067": true,
+   "RAG-0084": true,
+   "RAG-0101": true,
+   "RAG-0117": true,
+   "RAG-0134": true,
+   "RAG-0151": true,
+   "RAG-0167": true,
+   "RAG-0184": true,
+   "RAG-0201": true,
+   "RAG-0217": true,
+   "RAG-0234": true,
+   "RAG-0251": true,
+   "RAG-0267": true,
+   "RAG-0284": true,
+   "RAG-0301": true,
+   "RAG-0317": true,
+   "RAG-0334": true,
+   "RAG-0351": true,
+   "RAG-0367": true,
+   "RAG-0384": true,
+   "RAG-0401": true,
+   "RAG-0417": true,
+   "RAG-0434": true,
+   "RAG-0451": true,
+   "RAG-0467": true,
+   "RAG-0484": true,
+   "RAG-0501": true,
+   "RAG-0517": true,
+   "RAG-0534": true,
+   "RAG-0551": true,
+   "RAG-0567": true,
+   "RAG-0584": true,
+   "RAG-0601": true,
+   "RAG-0617": true,
+   "RAG-0634": true,
+   "RAG-0651": true,
+   "RAG-0667": true,
+   "RAG-0684": true,
+   "RAG-0701": true,
+   "RAG-0717": true,
+   "RAG-0734": true,
+   "RAG-0751": true,
+   "RAG-0767": true,
+   "RAG-0784": true,
+   "RAG-0801": true,
+   "RAG-0817": true,
+   "RAG-0834": true,
+   "RAG-0851": true,
+   "RAG-0867": true,
+   "RAG-0884": true,
+   "RAG-0901": true,
+   "RAG-0917": true,
+   "RAG-0934": true,
+   "RAG-0951": true,
+   "RAG-0967": true,
+   "RAG-0984": true
+  },
+  "case": {
+   "chilled_dairy:expired": true,
+   "chilled_dairy:logger_gap": true,
+   "chilled_dairy:none": true,
+   "chilled_dairy:sensor_fault": true,
+   "chilled_dairy:severe_excursion": true,
+   "chilled_dairy:short_shelf_life": true,
+   "chilled_dairy:warm_excursion": true,
+   "chilled_meat:expired": true,
+   "chilled_meat:logger_gap": true,
+   "chilled_meat:none": true,
+   "chilled_meat:sensor_fault": true,
+   "chilled_meat:severe_excursion": true,
+   "chilled_meat:short_shelf_life": true,
+   "chilled_meat:warm_excursion": true,
+   "chilled_poultry:expired": true,
+   "chilled_poultry:logger_gap": true,
+   "chilled_poultry:none": true,
+   "chilled_poultry:sensor_fault": true,
+   "chilled_poultry:severe_excursion": true,
+   "chilled_poultry:short_shelf_life": true,
+   "chilled_poultry:warm_excursion": true
+  },
+  "research_agent": {
+   "chilled dairy import requirements:AE": true,
+   "chilled dairy import requirements:KW": true,
+   "chilled dairy import requirements:QA": true,
+   "chilled dairy import requirements:SA": true,
+   "frozen meat temperature limits:AE": true,
+   "frozen meat temperature limits:KW": true,
+   "frozen meat temperature limits:QA": true,
+   "frozen meat temperature limits:SA": true,
+   "halal certificate:AE": true,
+   "halal certificate:KW": true,
+   "halal certificate:QA": true,
+   "halal certificate:SA": true
+  }
+ },
+ "task_regressions": {
+  "baseline": null,
+  "ask": {
+   "shared": 0,
+   "newly_failing": [],
+   "newly_passing": []
+  },
+  "case": {
+   "shared": 0,
+   "newly_failing": [],
+   "newly_passing": []
+  },
+  "research_agent": {
+   "shared": 0,
+   "newly_failing": [],
+   "newly_passing": []
+  }
+ }
 }

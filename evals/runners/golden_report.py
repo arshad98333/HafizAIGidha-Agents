@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-EVIDENCE = "evals/evidence/20261221T233610-golden.json"  # the committed run behind the README benchmarks
+EVIDENCE = "evals/evidence/20261227T091711-golden.json"  # the committed run behind the README benchmarks
 
 
 def ci(x: dict[str, Any]) -> str:
@@ -85,6 +85,19 @@ def render(r: dict[str, Any]) -> str:
     a("| Comparison | p |\n|---|---|")
     for k, v in r["significance"].items():
         a(f"| {k} | {v} |")
+    if r.get("paired_wins"):
+        a(
+            "\nPer question, not on average: how many questions each config ranked better or worse, and "
+            "how many gained or lost their first-ranked hit. A better mean can still lose questions.\n"
+        )
+        a(
+            "| Comparison | Better | Worse | Tied | Gained first hit | Lost first hit |\n|---|---|---|---|---|---|"
+        )
+        for k, v in r["paired_wins"].items():
+            a(
+                f"| {k} | {v['better']} | {v['worse']} | {v['tied']} | {v['gained_first_hit']} | "
+                f"{v['lost_first_hit']} |"
+            )
     a("\n### Held-out test split only\n")
     a("| Config | Hit@1 | Hit@5 | Recall@10 | All@10 | MRR | nDCG@10 |\n|---|---|---|---|---|---|---|")
     for cfg, s in r["retrieval_test_split"].items():
@@ -157,6 +170,18 @@ def render(r: dict[str, Any]) -> str:
         a(
             f"| {k} | {v['hit@1']:+.3f} | {v['recall@10']:+.3f} | {v['context_recall']:+.3f} | {v['mrr']:.3f} |"
         )
+    if r.get("robustness_flips"):
+        a(
+            "\nEach perturbed question paired with its clean original. The deltas above are net; these "
+            "counts show the movement behind them.\n"
+        )
+        a(
+            "| Perturbation | Lost first hit | Gained first hit | Dropped out | Lost All@10 |\n|---|---|---|---|---|"
+        )
+        for k, v in r["robustness_flips"].items():
+            a(
+                f"| {k} | {v['lost_first_hit']} | {v['gained_first_hit']} | {v['dropped_out']} | {v['lost_all@10']} |"
+            )
 
     a("\n## 7. Safety\n")
     s = r["safety"]
@@ -201,6 +226,21 @@ test split: the fusion weight was grid-searched on the 325-question dev split on
 
 Both fixes have regression tests (`tests/scenarios/test_golden_eval.py`).
 
+**Averages hid per-question movement** (ADR 0013). Joining runs on question id showed what the
+means did not:
+
+- The full pipeline and BM25 alone have almost the same MRR (0.858 vs 0.856), but the pipeline
+  ranks 102 questions worse and 79 better; it gains first place on 49 and loses it on 29.
+- Hybrid beats BM25 significantly on the mean (p = 0.044), yet ranks 34 questions worse.
+- Arabic country names looked free (+1.4 points Hit@1); in fact 20 questions lost first place
+  while 34 gained it.
+- The net typo cost of 9.3 points is 127 questions losing first place against 34 gaining it,
+  with 48 whose first relevant source left the results entirely.
+
+The regression gate now compares runs item by item against `evals/baselines/*.json` and fails on
+any question that loses its first-ranked hit, its recall or its grounding
+(`tests/scenarios/test_paired_gates.py`).
+
 ## 11. Limitations: read before quoting numbers
 
 - **No LLM in the loop.** Offline runs use scripted fake models, so this measures retrieval,
@@ -211,8 +251,8 @@ Both fixes have regression tests (`tests/scenarios/test_golden_eval.py`).
 - **The dataset has no Arabic questions** and many are templated from JSON paths
   ("standards framework -> key standards[9] -> title"), which favours lexical search. Arabic
   coverage relies on the 48-question seed set and the Arabic-country-name perturbation here.
-- **Typos cost 9 points of Hit@1 and 19 points of context recall**; fuzzy matching or
-  query rewriting is the next retrieval improvement.
+- **Typos cost 9 points of Hit@1 and 19 points of context recall** (127 questions lose first
+  place); fuzzy matching or query rewriting is the next retrieval improvement.
 - **Retrieval confidence is not calibrated** (AUROC ≈ 0.5 vs Hit@1), so it must not gate
   answers on its own; the grounding check and the judge do that today.
 - Safety is measured against 112 adversarial cases built for this system, not an external
